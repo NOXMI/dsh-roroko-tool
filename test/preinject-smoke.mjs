@@ -89,6 +89,7 @@ function boot(config = {}) {
     system: () => fake.variables.get('roroko_preinject_system')?.(),
     preStep: fake.listeners.get('agent/pre-step'),
     created: fake.listeners.get('agent/created'),
+    selected: fake.listeners.get('agent-preset/selected'),
     assemble: fake.listeners.get('system-prompt/assemble'),
     section: fake.sections.get('deployment:persona-prefix'),
     harness: fake.sections.get('harness:identity'),
@@ -181,6 +182,13 @@ const fresh = boot()
 check((fresh.system() ?? '').includes('TEST-EXTRA-1') === false, '没拿到 preset 时只吃公共桶')
 await fresh.created?.({ agent: { session: { id: 's-new', header: { agentPreset: 'roroko' } } } })
 check((fresh.system() ?? '').includes('TEST-EXTRA-1') === true, 'agent/created 之后首装配就能取到分预设桶')
+
+// ── 11b. Web 的「先建会话 → select 目标 preset」：新实例错过 agent/created ──
+// 0.2.2 的 select 会 recompose 出新实例，靠选择事件补上 preset，首轮才不空。
+const switched = boot()
+check((switched.system() ?? '').includes('TEST-EXTRA-1') === false, 'select 之前只吃公共桶')
+await switched.selected?.('s-new', 'roroko')
+check((switched.system() ?? '').includes('TEST-EXTRA-1') === true, 'agent-preset/selected 之后首装配就能取到分预设桶')
 
 // ── 12. 按名抹掉系统段（默认抹 @文件引用说明） ──
 const assembly = {

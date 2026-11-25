@@ -318,6 +318,13 @@ export function mount(ctx: Context, rawConfig: PreinjectConfig = {}): void {
     remember(payload.agent?.session?.header?.agentPreset)
   })
 
+  // 0.2.2 的 Web 流程是「先建会话（默认 preset）→ 未开始时 select 目标 preset」。
+  // select 会 recompose 出本实例，agent/created 已经过去，首轮装配就拿到空 id。
+  // 补听选择事件，select 后立刻记住，否则除默认 preset 外第一轮系统段是空的。
+  surface.on('agent-preset/selected', (_sessionId: string, presetId: string) => {
+    remember(presetId)
+  })
+
   surface.on('agent/pre-step', async (payload: PreStepPayload, next: () => Promise<PreStepDecision>) => {
     const decision = await next()
     if (decision.kind !== 'enter') return decision
