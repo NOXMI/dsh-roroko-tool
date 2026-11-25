@@ -254,6 +254,15 @@ export function mount(ctx: Context, rawConfig: PreinjectConfig = {}): void {
    * 创建时就触发且被等待，从那里拿 header.agentPreset 才能喂到首装配。
    */
   let activePreset: string | undefined
+  /**
+   * select 事件记录的 preset（按会话）。
+   *
+   * 0.2.2 的 select 只 append 一条会话事件，**不改物理 header.agentPreset**
+   * （header 仍是建会话时的默认 preset）。pre-step 若只读 header，每个 step
+   * 都会把事件刚记下的 id 打回默认值 —— 工具表是新 preset 的，人设却是旧的。
+   * 按会话存，避免多个会话共享一个 preset 实例时互相串味。
+   */
+  const selectedBySession = new Map<string, string>()
   const remember = (presetId: string | undefined): void => {
     if (presetId !== undefined && presetId.length > 0) activePreset = presetId
   }
@@ -321,7 +330,8 @@ export function mount(ctx: Context, rawConfig: PreinjectConfig = {}): void {
   // 0.2.2 的 Web 流程是「先建会话（默认 preset）→ 未开始时 select 目标 preset」。
   // select 会 recompose 出本实例，agent/created 已经过去，首轮装配就拿到空 id。
   // 补听选择事件，select 后立刻记住，否则除默认 preset 外第一轮系统段是空的。
-  surface.on('agent-preset/selected', (_sessionId: string, presetId: string) => {
+  surface.on('agent-preset/selected', (sessionId: string, presetId: string) => {
+    if (sessionId !== undefined && presetId !== undefined) selectedBySession.set(sessionId, presetId)
     remember(presetId)
   })
 
@@ -329,10 +339,13 @@ export function mount(ctx: Context, rawConfig: PreinjectConfig = {}): void {
     const decision = await next()
     if (decision.kind !== 'enter') return decision
     const session = payload.agent.session
-    const presetId = session?.header?.agentPreset
+    const sessionId = session?.id ?? session?.header?.id
+    // select 的事件优先于 header：header 是创建时的默认 preset，select 不会改它。
+    // 只读 header 的话，每个 step 都会把选中的 preset 打回默认值。
+    const presetId = (sessionId !== undefined ? selectedBySession.get(sessionId) : undefined)
+      ?? session?.header?.agentPreset
     // 再记一次兜底（agent/created 万一没赶上）。
     remember(presetId)
-    const sessionId = session?.id ?? session?.header?.id
     if (sessionId !== undefined && INJECTED.has(sessionId)) return decision
     const text = await userSegmentText(root, config, presetId)
     if (!text) return decision

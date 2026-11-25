@@ -190,6 +190,10 @@ check((switched.system() ?? '').includes('TEST-EXTRA-1') === false, 'select 之�
 await switched.selected?.('s-new', 'roroko')
 check((switched.system() ?? '').includes('TEST-EXTRA-1') === true, 'agent-preset/selected 之后首装配就能取到分预设桶')
 
+// header 仍是建会话时的旧 preset；select 后再跑 pre-step 不能把选择打回去
+await switched.preStep?.(session('s-new', 'someone-else'), decide)
+check((switched.system() ?? '').includes('TEST-EXTRA-1') === true, 'select 之后 pre-step 不会把 preset 打回 header')
+
 // ── 12. 按名抹掉系统段（默认抹 @文件引用说明） ──
 const assembly = {
   sections: [
