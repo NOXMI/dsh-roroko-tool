@@ -7,156 +7,148 @@ window.__ModuleLoader__.load({
 		let react = require("react");
 		let react_jsx_runtime = require("react/jsx-runtime");
 		//#region src/client/locales.ts
-		/** 设置页文案。 */
+		/** 设置页文案（中英文）。 */
 		const zh = {
 			title: "roroko-tool",
-			subtitle: "子模块参数",
+			subtitle: "模块配置",
 			loading: "加载中…",
 			failed: "加载失败",
 			version: "版本",
 			refresh: "刷新",
 			preinjectTitle: "① 上下文注入（preinject）",
-			preinjectHint: "系统层文件进 system 提示词，用户层文件拼成一条 user 消息；另可按段名抹掉不想要的系统段。",
-			notMounted: "没有挂载 preinject",
-			notMountedHint: "preset 里没声明 config.preinject 桶，这个页面无事可做",
-			root: "身份根",
-			commonTitle: "公共默认",
-			commonHint: "没写覆盖的 preset 都吃这一层，也是每个 preset 的基线。",
-			presetHint: "会话 header.agentPreset 等于这个 id 时，这一层叠在公共默认之上。",
-			scopeLabel: "作用域",
-			applyTo: "正在编辑",
+			preinjectHint: "将指定文件注入系统提示词或首轮用户消息，并可按段名屏蔽不需要的内置系统段。",
+			notMounted: "未启用任何子模块",
+			notMountedHint: "请在 Agent 预设配置中为 roroko-tool 声明至少一个子模块（preinject / datas / memory）。",
+			root: "数据根目录",
+			commonTitle: "全局默认",
+			commonHint: "作为所有预设的基线；未单独自定义的预设都会继承此配置。",
+			presetHint: "仅对当前预设生效，未勾选自定义的项目将继承「全局默认」。",
+			scopeLabel: "配置范围",
+			applyTo: "当前编辑",
 			collapse: "收起",
 			expand: "展开",
-			badgeBaseline: "基线",
-			badgeOverridden: "已覆盖",
-			badgeInherit: "跟随继承",
-			badgeBroken: "挂不起来",
-			coverSystem: "覆盖系统层（进 system 提示词；不勾选 = 跟随继承）",
-			coverUser: "覆盖用户层（进 user 消息；不勾选 = 跟随继承）",
-			coverSuppress: "覆盖屏蔽段（装配后按段名抹掉；不勾选 = 跟随继承）",
-			followSystem: "跟随继承",
-			followUser: "跟随继承",
-			followSuppress: "跟随继承",
-			suppressHint: "内置已抹 context:file-reference 与 tool:*，这里只往上加（末尾 * 是前缀匹配）",
-			filesHint: "如 IDENTITY.md，或 /root/.dsh/roroko/AGENTS.md",
+			badgeConfigured: "已配置",
+			badgeDefault: "默认",
+			badgeOverridden: "已自定义",
+			badgeInherit: "继承默认",
+			coverSystem: "自定义系统提示词文件",
+			coverUser: "自定义首轮用户消息文件",
+			coverSuppress: "自定义额外屏蔽的系统段",
+			inheritedPrefix: "继承默认",
+			suppressHint: "已内置屏蔽 context:file-reference、tool:* 等段，此处仅追加（末尾 * 表示前缀匹配）",
+			filesHint: "例如 IDENTITY.md，或完整文件路径",
 			addFile: "+ 添加文件",
 			deleteRow: "删除此行",
-			emptyFiles: "清单是空的",
+			emptyFiles: "空",
 			missing: "缺失",
 			present: "就绪",
 			save: "保存",
 			saving: "保存中…",
 			saved: "已保存",
 			saveFailed: "保存失败",
-			resetScope: "重置为继承",
+			resetScope: "恢复默认",
 			datasTitle: "② 素材库（datas）",
-			datasHint: "roroko_datas_* 四把工具连哪个库，以及 state 短条多久自动注一次。",
+			datasHint: "配置 roroko_datas_* 素材工具的 SQLite 路径，以及状态短条自动注入节奏。",
 			datasEnabled: "启用素材库（默认关闭）",
-			datasEnabledHint: "关着 = 四把工具根本不存在、也不注入 state 短条。勾上保存后，下一轮请求就带上工具。",
-			coverDbPath: "覆盖库路径（不勾选 = 跟随继承）",
-			followDbPath: "跟随继承",
+			datasEnabledHint: "关闭时不注册素材工具、也不注入状态短条；开启保存后下一轮生效。",
+			coverDbPath: "自定义数据库路径",
 			dbPathHint: "/var/www/api/database/soul.db",
-			coverAutoinject: "覆盖自动注入（不勾选 = 跟随继承）",
-			followAutoinject: "跟随继承",
-			aiRounds: "轮数触发",
-			aiAfterTool: "取过料后注入",
+			coverAutoinject: "自定义状态自动注入",
+			aiRounds: "按轮次触发",
+			aiAfterTool: "调用素材工具后触发",
 			aiEvery: "每 N 轮",
 			aiMinGap: "最短间隔 N 轮",
 			on: "开",
 			off: "关",
-			memoryTitle: "③ 记忆（memory）",
-			memoryHint: "roroko_mem_* 四把工具：记一条 / 按日期回查 / 关键词检索 / 按 id 取全文；dream 定时把旧条反思收敛。",
-			memoryEnabled: "启用记忆（默认关闭）",
-			memoryEnabledHint: "关着 = 四把工具根本不存在、dream 也不跑。勾上保存后，下一轮请求就带上工具。",
-			coverOwner: "覆盖 owner 桶（不勾选 = 跟随继承）",
-			ownerHint: "dev",
-			coverDream: "覆盖 dream（不勾选 = 跟随继承）",
-			dreamEnabled: "定时反思",
+			memoryTitle: "③ 记忆系统（memory）",
+			memoryHint: "配置 roroko_mem_* 记忆工具的数据库、记忆分区（Owner）与定时反思（Dream）。",
+			memoryEnabled: "启用记忆系统（默认关闭）",
+			memoryEnabledHint: "关闭时不注册记忆工具、不启动定时反思；开启保存后下一轮生效。",
+			coverOwner: "自定义记忆分区（Owner）",
+			ownerHint: "例如 dev 或 roroko（仅小写字母、数字及 . _ -）",
+			coverDream: "自定义定时反思（Dream）",
+			dreamEnabled: "启用定时反思",
 			dreamInterval: "间隔（小时）",
-			dreamBatch: "一次整理 N 条",
-			dreamProvider: "provider",
-			dreamModel: "model",
-			dreamPreset: "preset（空 = 默认）",
-			dreamCwd: "工作目录（空 = 进程 cwd）",
+			dreamBatch: "单次整理条数",
+			dreamProvider: "Provider",
+			dreamModel: "Model",
+			dreamPreset: "预设 ID（空 = 默认）",
+			dreamCwd: "工作目录（空 = 当前目录）",
 			dreamNow: "立即整理一次",
 			dreamRunning: "正在整理…",
-			dreamIdle: "dream 未启动",
+			dreamIdle: "定时器未启动",
 			dreamLast: "最近一次"
 		};
 		/** English copy, same keys. */
 		const en = {
 			title: "roroko-tool",
-			subtitle: "Submodule settings",
+			subtitle: "Module settings",
 			loading: "Loading…",
 			failed: "Failed to load",
 			version: "Version",
 			refresh: "Refresh",
 			preinjectTitle: "① Context injection (preinject)",
-			preinjectHint: "System-layer files go into the system prompt, user-layer files become one user message; unwanted system sections can be dropped by name.",
-			notMounted: "preinject is not mounted",
-			notMountedHint: "No config.preinject bucket in this preset, nothing to configure here",
-			root: "Root",
-			commonTitle: "Common default",
-			commonHint: "Every preset without overrides reads this layer; it is the baseline.",
-			presetHint: "Applied on top of the common default when the session header carries this preset id.",
-			scopeLabel: "Scope",
+			preinjectHint: "Inject files into the system prompt or initial user message, and suppress built-in prompt sections by name.",
+			notMounted: "No submodules mounted",
+			notMountedHint: "Enable at least one submodule (preinject / datas / memory) for roroko-tool in your Agent preset config.",
+			root: "Data root",
+			commonTitle: "Global default",
+			commonHint: "Baseline for all presets; presets without custom overrides inherit these values.",
+			presetHint: "Applies only to this preset; unchecked groups inherit from Global default.",
+			scopeLabel: "Preset scope",
 			applyTo: "Editing",
 			collapse: "Collapse",
 			expand: "Expand",
-			badgeBaseline: "baseline",
-			badgeOverridden: "overridden",
+			badgeConfigured: "configured",
+			badgeDefault: "default",
+			badgeOverridden: "customized",
 			badgeInherit: "inherited",
-			badgeBroken: "broken",
-			coverSystem: "Override the system layer (system prompt; unchecked = inherit)",
-			coverUser: "Override the user layer (user message; unchecked = inherit)",
-			coverSuppress: "Override suppressed sections (dropped by name after assembly; unchecked = inherit)",
-			followSystem: "inherited",
-			followUser: "inherited",
-			followSuppress: "inherited",
-			suppressHint: "context:file-reference and tool:* are already suppressed; entries only add (trailing * = prefix)",
-			filesHint: "e.g. IDENTITY.md, or /root/.dsh/roroko/AGENTS.md",
+			coverSystem: "Customize system prompt files",
+			coverUser: "Customize initial user message files",
+			coverSuppress: "Customize extra suppressed sections",
+			inheritedPrefix: "Inherited",
+			suppressHint: "Built-in suppressions (context:file-reference, tool:*, etc.) always apply; entries here only add (trailing * = prefix)",
+			filesHint: "e.g. IDENTITY.md or an absolute path",
 			addFile: "+ Add file",
-			deleteRow: "Remove this line",
-			emptyFiles: "Empty list",
+			deleteRow: "Remove row",
+			emptyFiles: "empty",
 			missing: "missing",
 			present: "ready",
 			save: "Save",
 			saving: "Saving…",
 			saved: "Saved",
 			saveFailed: "Save failed",
-			resetScope: "Reset to inherit",
+			resetScope: "Reset to default",
 			datasTitle: "② Material library (datas)",
-			datasHint: "Which database the roroko_datas_* tools open, and how often the state digest is injected.",
-			datasEnabled: "Enable the material library (off by default)",
-			datasEnabledHint: "While off, the four tools do not exist and no state digest is injected. Save with it ticked and the next request carries them.",
-			coverDbPath: "Override the database path (unchecked = inherit)",
-			followDbPath: "inherited",
+			datasHint: "Configure the SQLite database path for roroko_datas_* tools and state auto-injection cadence.",
+			datasEnabled: "Enable material library (off by default)",
+			datasEnabledHint: "When off, tools are unregistered and no state digest is injected. Takes effect on the next turn after saving.",
+			coverDbPath: "Customize database path",
 			dbPathHint: "/var/www/api/database/soul.db",
-			coverAutoinject: "Override auto-injection (unchecked = inherit)",
-			followAutoinject: "inherited",
-			aiRounds: "Inject by round count",
-			aiAfterTool: "Inject after tool use",
+			coverAutoinject: "Customize state auto-injection",
+			aiRounds: "Trigger by round count",
+			aiAfterTool: "Trigger after material tool call",
 			aiEvery: "every N rounds",
 			aiMinGap: "min gap N rounds",
 			on: "on",
 			off: "off",
 			memoryTitle: "③ Memory (memory)",
-			memoryHint: "The four roroko_mem_* tools (write / by date / keyword search / full text); dream condenses old entries on a timer.",
+			memoryHint: "Configure the database, memory partition (Owner), and scheduled reflection (Dream) for roroko_mem_* tools.",
 			memoryEnabled: "Enable memory (off by default)",
-			memoryEnabledHint: "While off, the four tools do not exist and dream never runs. Save with it ticked and the next request carries them.",
-			coverOwner: "Override the owner bucket (unchecked = inherit)",
-			ownerHint: "dev",
-			coverDream: "Override dream (unchecked = inherit)",
-			dreamEnabled: "Scheduled reflection",
+			memoryEnabledHint: "When off, memory tools are unregistered and Dream does not run. Takes effect on the next turn after saving.",
+			coverOwner: "Customize memory partition (Owner)",
+			ownerHint: "e.g. dev or roroko (lowercase letters, digits, . _ -)",
+			coverDream: "Customize scheduled reflection (Dream)",
+			dreamEnabled: "Enable scheduled reflection",
 			dreamInterval: "interval (hours)",
-			dreamBatch: "entries per run",
-			dreamProvider: "provider",
-			dreamModel: "model",
-			dreamPreset: "preset (empty = default)",
-			dreamCwd: "cwd (empty = process cwd)",
+			dreamBatch: "batch size",
+			dreamProvider: "Provider",
+			dreamModel: "Model",
+			dreamPreset: "Preset ID (empty = default)",
+			dreamCwd: "Working directory (empty = current cwd)",
 			dreamNow: "Reflect now",
-			dreamRunning: "Running…",
-			dreamIdle: "dream is not running",
+			dreamRunning: "Reflecting…",
+			dreamIdle: "timer idle",
 			dreamLast: "last run"
 		};
 		//#endregion
@@ -280,25 +272,24 @@ window.__ModuleLoader__.load({
 		};
 		const chipsRowStyle = {
 			display: "flex",
+			flexWrap: "wrap",
 			gap: 6,
-			margin: "2px 0 10px",
-			overflowX: "auto",
-			paddingBottom: 2,
-			scrollbarWidth: "none"
+			margin: "4px 0 10px"
 		};
 		const chipStyle = {
 			...buttonStyle,
 			alignItems: "center",
+			borderRadius: 6,
 			display: "inline-flex",
 			flex: "0 0 auto",
 			gap: 5,
 			fontSize: "0.85em",
-			padding: "3px 9px",
+			padding: "4px 10px",
 			whiteSpace: "nowrap"
 		};
 		const chipActiveStyle = {
 			...chipStyle,
-			background: "var(--dsw-surface-secondary, rgba(128,128,128,.16))",
+			background: "var(--dsw-surface-secondary, rgba(128,128,128,.18))",
 			borderColor: "var(--dsw-text-primary, #ddd)",
 			color: "var(--dsw-text-primary, #eee)",
 			fontWeight: 600
@@ -307,6 +298,7 @@ window.__ModuleLoader__.load({
 			alignItems: "center",
 			cursor: "pointer",
 			display: "flex",
+			flexWrap: "wrap",
 			fontSize: "0.88em",
 			gap: 6,
 			marginTop: 8
@@ -566,7 +558,7 @@ window.__ModuleLoader__.load({
 				})] }) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: hintStyle,
 					children: [
-						t("followSystem"),
+						t("inheritedPrefix"),
 						": ",
 						followSystem.length > 0 ? followSystem : t("emptyFiles")
 					]
@@ -599,7 +591,7 @@ window.__ModuleLoader__.load({
 				})] }) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: hintStyle,
 					children: [
-						t("followUser"),
+						t("inheritedPrefix"),
 						": ",
 						followUser.length > 0 ? followUser : t("emptyFiles")
 					]
@@ -629,7 +621,7 @@ window.__ModuleLoader__.load({
 				}) }) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: hintStyle,
 					children: [
-						t("followSuppress"),
+						t("inheritedPrefix"),
 						": ",
 						followSuppress.length > 0 ? followSuppress : t("emptyFiles")
 					]
@@ -786,7 +778,7 @@ window.__ModuleLoader__.load({
 				}) }) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: hintStyle,
 					children: [
-						t("followDbPath"),
+						t("inheritedPrefix"),
 						": ",
 						follow.dbPath
 					]
@@ -817,7 +809,7 @@ window.__ModuleLoader__.load({
 				}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: hintStyle,
 					children: [
-						t("followAutoinject"),
+						t("inheritedPrefix"),
 						": ",
 						follow.autoinject.rounds ? t("on") : t("off"),
 						" · ",
@@ -893,7 +885,8 @@ window.__ModuleLoader__.load({
 				placeholder,
 				style: {
 					...inputStyle,
-					width: 220
+					maxWidth: 220,
+					flex: "1 1 160px"
 				},
 				onChange: (event) => {
 					setCfg({
@@ -954,7 +947,7 @@ window.__ModuleLoader__.load({
 				}) }) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: hintStyle,
 					children: [
-						t("followDbPath"),
+						t("inheritedPrefix"),
 						": ",
 						follow.dbPath
 					]
@@ -990,7 +983,7 @@ window.__ModuleLoader__.load({
 				}) }) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: hintStyle,
 					children: [
-						t("followDbPath"),
+						t("inheritedPrefix"),
 						": ",
 						follow.owner
 					]
@@ -1093,7 +1086,7 @@ window.__ModuleLoader__.load({
 				] }) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: hintStyle,
 					children: [
-						t("followAutoinject"),
+						t("inheritedPrefix"),
 						": ",
 						follow.dream.enabled ? t("on") : t("off"),
 						" · ",
@@ -1258,7 +1251,16 @@ window.__ModuleLoader__.load({
 			const scopeLabel = (scope) => {
 				if (scope === "common") return t("commonTitle");
 				const row = roster.get(scope);
-				return row?.name === void 0 || row.name.length === 0 ? scope : `${scope} · ${row.name}`;
+				return row?.name !== void 0 && row.name.length > 0 ? row.name : scope;
+			};
+			const scopeDetail = (scope) => {
+				if (scope === "common") return t("commonTitle");
+				const row = roster.get(scope);
+				return row?.name !== void 0 && row.name.length > 0 && row.name !== scope ? `${row.name} (${scope})` : scope;
+			};
+			const scopeBadge = (hasOverride) => {
+				if (current === "common") return hasOverride ? t("badgeConfigured") : t("badgeDefault");
+				return hasOverride ? t("badgeOverridden") : t("badgeInherit");
 			};
 			const sectionOf = (key, title, hint, badges, body) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Section, {
 				title,
@@ -1305,9 +1307,10 @@ window.__ModuleLoader__.load({
 						style: chipsRowStyle,
 						children: scopes.map((scope) => {
 							const overridden = hasBucket(scope);
+							const statusTip = scope === "common" ? overridden ? t("badgeConfigured") : t("badgeDefault") : overridden ? t("badgeOverridden") : t("badgeInherit");
 							return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
 								type: "button",
-								title: overridden ? t("badgeOverridden") : t("badgeInherit"),
+								title: `${scopeDetail(scope)} · ${statusTip}`,
 								style: scope === current ? chipActiveStyle : chipStyle,
 								onClick: () => {
 									setActiveScope(scope);
@@ -1324,9 +1327,9 @@ window.__ModuleLoader__.load({
 							...hintStyle,
 							marginBottom: 10
 						},
-						children: current === "common" ? t("commonHint") : `${t("presetHint")} · ${t("applyTo")}: ${scopeLabel(current)}`
+						children: current === "common" ? t("commonHint") : `${t("applyTo")}: ${scopeDetail(current)} — ${t("presetHint")}`
 					}),
-					state.mounted ? sectionOf("preinject", t("preinjectTitle"), t("preinjectHint"), [state.presets?.[current] !== void 0 ? t("badgeOverridden") : t("badgeInherit")], /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PreinjectPanel, {
+					state.mounted ? sectionOf("preinject", t("preinjectTitle"), t("preinjectHint"), [scopeBadge(state.presets?.[current] !== void 0)], /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PreinjectPanel, {
 						t,
 						scope: current,
 						bucket: state.presets?.[current],
@@ -1334,7 +1337,7 @@ window.__ModuleLoader__.load({
 						files: state.files?.[current],
 						onSaved: load
 					}, `preinject:${current}`)) : null,
-					datas !== void 0 && datas.mounted ? sectionOf("datas", t("datasTitle"), t("datasHint"), [datas.presets[current]?.enabled ?? datas.effective[current]?.enabled ?? false ? t("on") : t("off"), datas.presets[current] !== void 0 ? t("badgeOverridden") : t("badgeInherit")], /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DatasPanel, {
+					datas !== void 0 && datas.mounted ? sectionOf("datas", t("datasTitle"), t("datasHint"), [datas.presets[current]?.enabled ?? datas.effective[current]?.enabled ?? false ? t("on") : t("off"), scopeBadge(datas.presets[current] !== void 0)], /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DatasPanel, {
 						t,
 						scope: current,
 						bucket: datas.presets[current],
@@ -1342,7 +1345,7 @@ window.__ModuleLoader__.load({
 						defaults: datas.defaults ?? DEFAULT_DATAS,
 						onSaved: load
 					}, `datas:${current}`)) : null,
-					memory !== void 0 && memory.mounted ? sectionOf("memory", t("memoryTitle"), t("memoryHint"), [memory.presets[current]?.enabled ?? memory.effective[current]?.enabled ?? false ? t("on") : t("off"), memory.presets[current] !== void 0 ? t("badgeOverridden") : t("badgeInherit")], /* @__PURE__ */ (0, react_jsx_runtime.jsx)(MemoryPanel, {
+					memory !== void 0 && memory.mounted ? sectionOf("memory", t("memoryTitle"), t("memoryHint"), [memory.presets[current]?.enabled ?? memory.effective[current]?.enabled ?? false ? t("on") : t("off"), scopeBadge(memory.presets[current] !== void 0)], /* @__PURE__ */ (0, react_jsx_runtime.jsx)(MemoryPanel, {
 						t,
 						scope: current,
 						bucket: memory.presets[current],

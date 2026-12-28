@@ -140,7 +140,7 @@ export function mount(
       + 'op=reflect 反思已有那条(id):**整条覆盖 content**、刷新反思时间,summary 不传就保留原样;'
       + '适用 = 记错了 / 记得太啰嗦 / 有了更准的结论。'
       + '**观点变了或出现矛盾时别覆盖,用 op=add 另记一条**(保留矛盾,不消解)。'
-      + '写进哪个桶由插件配置决定,工具不带桶参数。',
+      + '写入哪个记忆分区（Owner）由插件配置决定，工具不带分区参数。',
     parameters: {
       op: {
         type: 'string',
@@ -262,7 +262,7 @@ export function mount(
     description:
       '洛洛可记忆按 id 取完整内容(初摘要 content + 出处 source)。'
       + 'id 从 roroko_mem_rough / roroko_mem_date 的结果里拿 —— **只在摘要不足以判断时才取,别一次捞一堆**。'
-      + '只在本桶里找。',
+      + '仅在当前记忆分区（Owner）内查找。',
     parameters: {
       id: {
         type: 'number',

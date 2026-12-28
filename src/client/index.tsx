@@ -116,7 +116,20 @@ export function RorokoSettingsPage(props: { t: Translate }): React.ReactElement 
   const scopeLabel = (scope: string): string => {
     if (scope === 'common') return t('commonTitle')
     const row = roster.get(scope)
-    return row?.name === undefined || row.name.length === 0 ? scope : `${scope} · ${row.name}`
+    return row?.name !== undefined && row.name.length > 0 ? row.name : scope
+  }
+
+  const scopeDetail = (scope: string): string => {
+    if (scope === 'common') return t('commonTitle')
+    const row = roster.get(scope)
+    return row?.name !== undefined && row.name.length > 0 && row.name !== scope
+      ? `${row.name} (${scope})`
+      : scope
+  }
+
+  const scopeBadge = (hasOverride: boolean): string => {
+    if (current === 'common') return hasOverride ? t('badgeConfigured') : t('badgeDefault')
+    return hasOverride ? t('badgeOverridden') : t('badgeInherit')
   }
 
   const sectionOf = (
@@ -149,11 +162,14 @@ export function RorokoSettingsPage(props: { t: Translate }): React.ReactElement 
       <div style={chipsRowStyle}>
         {scopes.map(scope => {
           const overridden = hasBucket(scope)
+          const statusTip = scope === 'common'
+            ? (overridden ? t('badgeConfigured') : t('badgeDefault'))
+            : (overridden ? t('badgeOverridden') : t('badgeInherit'))
           return (
             <button
               key={`chip:${scope}`}
               type="button"
-              title={overridden ? t('badgeOverridden') : t('badgeInherit')}
+              title={`${scopeDetail(scope)} · ${statusTip}`}
               style={scope === current ? chipActiveStyle : chipStyle}
               onClick={() => { setActiveScope(scope) }}
             >
@@ -167,7 +183,7 @@ export function RorokoSettingsPage(props: { t: Translate }): React.ReactElement 
       <div style={{ ...hintStyle, marginBottom: 10 }}>
         {current === 'common'
           ? t('commonHint')
-          : `${t('presetHint')} · ${t('applyTo')}: ${scopeLabel(current)}`}
+          : `${t('applyTo')}: ${scopeDetail(current)} — ${t('presetHint')}`}
       </div>
 
       {state.mounted
@@ -175,7 +191,7 @@ export function RorokoSettingsPage(props: { t: Translate }): React.ReactElement 
           'preinject',
           t('preinjectTitle'),
           t('preinjectHint'),
-          [state.presets?.[current] !== undefined ? t('badgeOverridden') : t('badgeInherit')],
+          [scopeBadge(state.presets?.[current] !== undefined)],
           <PreinjectPanel
             key={`preinject:${current}`}
             t={t}
@@ -195,7 +211,7 @@ export function RorokoSettingsPage(props: { t: Translate }): React.ReactElement 
           t('datasHint'),
           [
             (datas.presets[current]?.enabled ?? datas.effective[current]?.enabled ?? false) ? t('on') : t('off'),
-            datas.presets[current] !== undefined ? t('badgeOverridden') : t('badgeInherit'),
+            scopeBadge(datas.presets[current] !== undefined),
           ],
           <DatasPanel
             key={`datas:${current}`}
@@ -216,7 +232,7 @@ export function RorokoSettingsPage(props: { t: Translate }): React.ReactElement 
           t('memoryHint'),
           [
             (memory.presets[current]?.enabled ?? memory.effective[current]?.enabled ?? false) ? t('on') : t('off'),
-            memory.presets[current] !== undefined ? t('badgeOverridden') : t('badgeInherit'),
+            scopeBadge(memory.presets[current] !== undefined),
           ],
           <MemoryPanel
             key={`memory:${current}`}

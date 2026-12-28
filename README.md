@@ -12,8 +12,8 @@
 
 ```text
 cordis.patch.yml      仅插入宿主行（不内置 preset）
-src/index.ts          插件入口，按配置桶独立 inject 子 fiber
-src/bucket-store.ts   共用分桶 JSON 覆盖层存储、身份根与 clampInt
+src/index.ts          插件入口，按模块配置独立 inject 子 fiber
+src/bucket-store.ts   共用按预设分层的 JSON 覆盖层存储、数据根目录与 clampInt
 src/preset-tracker.ts 统一追踪 agent/created、agent-preset/selected 与 pre-step
 src/time.ts           统一 CST(+0800) 时间口径（fmtCst / cstDate / parseCstStamp）
 src/preinject.ts      双段上下文注入与系统段过滤
@@ -51,17 +51,17 @@ lib/ · client/        预构建产物（随仓库提交，安装零编译）
 ```
 
 - 省略某模块或设为 `false` = 不挂载；设为 `true` / `{}` = 按默认挂载。
-- 支持定义多个不同 `id` 的 preset，各持独立覆盖桶；设置页通过 `compositionInventory` 仅列出挂载了本插件的 preset。
+- 支持定义多个不同 `id` 的 preset，各持独立预设覆盖；设置页通过 `compositionInventory` 仅列出挂载了本插件的 preset。
 
 ## 配置优先级与存储
 
 四个层级逐字段回落（缺字段才继承，空数组/空串为显式设定）：
 
 ```text
-内置默认 ← preset 接线 config ← 公共桶 common ← 分 preset 桶
+内置默认 ← preset 静态配置 ← 全局默认（common） ← 预设覆盖（<presetId>）
 ```
 
-覆盖层落盘于 `<root>/state/{preinject,datas,memory}.json`，结构统一为 `{ "presets": { "common": {...}, "<presetId>": {...} } }`，写入采用临时文件原子替换，字段清空后自动删桶。
+覆盖层落盘于 `<root>/state/{preinject,datas,memory}.json`，结构统一为 `{ "presets": { "common": {...}, "<presetId>": {...} } }`，写入采用临时文件原子替换，字段清空后自动移除该预设覆盖。
 
 ## 核心行为约定
 
@@ -75,12 +75,12 @@ lib/ · client/        预构建产物（随仓库提交，安装零编译）
 
 ## 设置页与路由
 
-前端注册为 `settings.section`（order 50），顶部以作用域 chips 切换 `common` 与各 preset，下方按 `preinject / datas / memory` 分节折叠编辑。
+前端注册为 `settings.section`（order 50），顶部以自动换行标签切换「全局默认」与各预设，下方按 `preinject / datas / memory` 分节折叠编辑。
 
 | 路由 | 用途 |
 |---|---|
-| `GET /roroko-tool/state` | 读取三模块覆盖桶、生效值、文件存在状态、preset 名册与 dream 状态 |
-| `POST /roroko-tool/config` | 写入指定 `preset` 与 `section`（字段传 `null` 删键，`reset: true` 删桶） |
+| `GET /roroko-tool/state` | 读取三模块覆盖配置、生效值、文件存在状态、preset 名册与 dream 状态 |
+| `POST /roroko-tool/config` | 写入指定 `preset` 与 `section`（字段传 `null` 取消覆盖，`reset: true` 恢复默认） |
 | `GET / POST /roroko-tool/dream` | 查询 dream 运行状态 / 手动触发一次整理 |
 
 ## 开发与安装

@@ -287,16 +287,16 @@ export function registerStateRoutes(
       const patch = body as Record<string, unknown>
       const scope = typeof patch.preset === 'string' ? patch.preset : COMMON
       if (!SCOPE_RE.test(scope)) {
-        json(res, 400, { ok: false, reason: `桶名不合法：${scope}` })
+        json(res, 400, { ok: false, reason: `预设作用域名称不合法：${scope}` })
         return
       }
 
-      // 写哪个模块的桶：不写 section 就是 preinject（兼容旧页面）。
+      // 写哪个模块的配置：不写 section 默认 preinject。
       const section = typeof patch.section === 'string' ? patch.section : 'preinject'
       if (section === 'datas') {
         const datasMount = firstDatasMount()
         if (datasMount === undefined) {
-          json(res, 200, { ok: false, reason: '未挂载 datas，没有可写的桶' })
+          json(res, 200, { ok: false, reason: '未挂载 datas 子模块，无法保存配置' })
           return
         }
         const state = patch.reset === true
@@ -308,7 +308,7 @@ export function registerStateRoutes(
       if (section === 'memory') {
         const memoryMount = firstMemoryMount()
         if (memoryMount === undefined) {
-          json(res, 200, { ok: false, reason: '未挂载 memory，没有可写的桶' })
+          json(res, 200, { ok: false, reason: '未挂载 memory 子模块，无法保存配置' })
           return
         }
         const state = patch.reset === true
@@ -324,7 +324,7 @@ export function registerStateRoutes(
 
       const mount = firstMount()
       if (mount === undefined) {
-        json(res, 200, { ok: false, reason: '未挂载 preinject，没有可写的桶' })
+        json(res, 200, { ok: false, reason: '未挂载 preinject 子模块，无法保存配置' })
         return
       }
       const state = patch.reset === true

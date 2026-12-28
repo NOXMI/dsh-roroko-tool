@@ -336,14 +336,14 @@ export interface RenderRoughInput {
 export function renderRough(input: RenderRoughInput): string {
   const { rows, keywords, owner, candidates } = input
   const head = `## 记忆检索 · "${keywords.join(' ')}" · owner=${owner}`
-  if (candidates === 0) return `${head}\n该桶还没有记忆。先用 \`roroko_mem_edit\` op=add 落一条。`
+  if (candidates === 0) return `${head}\n当前记忆分区还没有记录。先用 \`roroko_mem_edit\` op=add 写入一条。`
   if (rows.length === 0) {
-    return `${head}\n没有匹配上的记忆(桶内 ${candidates} 条)—— 关键词是全都要命中的,少给一个词再试。\n`
+    return `${head}\n没有匹配上的记忆（当前分区共 ${candidates} 条）—— 关键词需全部命中，请减少关键词再试。\n`
       + '也可以改用 `roroko_mem_date` 按日期回查。**别据此编造记忆。**'
   }
   const lines = [
     head,
-    `命中 ${rows.length} 条 · 桶内 ${candidates} 条`,
+    `命中 ${rows.length} 条 · 当前分区共 ${candidates} 条`,
     '',
     '| id | 时间 | 类别 | 摘要 |',
     '|---|---|---|---|',

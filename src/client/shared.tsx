@@ -87,27 +87,26 @@ export const badgeStyle: React.CSSProperties = {
 
 export const chipsRowStyle: React.CSSProperties = {
   display: 'flex',
+  flexWrap: 'wrap',
   gap: 6,
-  margin: '2px 0 10px',
-  overflowX: 'auto',
-  paddingBottom: 2,
-  scrollbarWidth: 'none',
+  margin: '4px 0 10px',
 }
 
 export const chipStyle: React.CSSProperties = {
   ...buttonStyle,
   alignItems: 'center',
+  borderRadius: 6,
   display: 'inline-flex',
   flex: '0 0 auto',
   gap: 5,
   fontSize: '0.85em',
-  padding: '3px 9px',
+  padding: '4px 10px',
   whiteSpace: 'nowrap',
 }
 
 export const chipActiveStyle: React.CSSProperties = {
   ...chipStyle,
-  background: 'var(--dsw-surface-secondary, rgba(128,128,128,.16))',
+  background: 'var(--dsw-surface-secondary, rgba(128,128,128,.18))',
   borderColor: 'var(--dsw-text-primary, #ddd)',
   color: 'var(--dsw-text-primary, #eee)',
   fontWeight: 600,
@@ -117,6 +116,7 @@ export const coverLabelStyle: React.CSSProperties = {
   alignItems: 'center',
   cursor: 'pointer',
   display: 'flex',
+  flexWrap: 'wrap',
   fontSize: '0.88em',
   gap: 6,
   marginTop: 8,

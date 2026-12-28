@@ -71,7 +71,7 @@ export function runReflect(db: DatabaseSync, input: MemoryReflectInput, owner: s
     .prepare(`SELECT ${MEMORY_COLUMNS} FROM memory WHERE id = ? AND owner = ?`)
     .get(input.id, owner) as unknown as MemoryRow | undefined
   if (row === undefined) {
-    return `没有 #${input.id} 这条记忆(owner=${owner})。reflect 只能改本桶已有的;要记新的用 op=add。`
+    return `没有 #${input.id} 这条记忆（owner=${owner}）。reflect 只能修改当前分区已有记录；新增请用 op=add。`
   }
   const reflectedAt = fmtCst(now)
   const summaryKept = input.summary.length === 0

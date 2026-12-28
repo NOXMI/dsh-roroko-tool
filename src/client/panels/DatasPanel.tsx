@@ -126,7 +126,7 @@ export function DatasPanel(props: {
             />
           </div>
         )
-        : <div style={hintStyle}>{t('followDbPath')}: {follow.dbPath}</div>}
+        : <div style={hintStyle}>{t('inheritedPrefix')}: {follow.dbPath}</div>}
 
       <label style={{ ...coverLabelStyle, opacity: enabled ? 1 : 0.5 }}>
         <input
@@ -148,7 +148,7 @@ export function DatasPanel(props: {
         )
         : (
           <div style={hintStyle}>
-            {t('followAutoinject')}: {follow.autoinject.rounds ? t('on') : t('off')}
+            {t('inheritedPrefix')}: {follow.autoinject.rounds ? t('on') : t('off')}
             {' · '}{t('aiEvery')}{follow.autoinject.every}
             {' · '}{t('aiMinGap')}{follow.autoinject.minGap}
           </div>

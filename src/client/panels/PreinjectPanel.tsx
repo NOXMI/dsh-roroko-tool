@@ -79,7 +79,7 @@ export function PreinjectPanel(props: {
             <FileStatus infos={files?.system} t={t} />
           </div>
         )
-        : <div style={hintStyle}>{t('followSystem')}: {followSystem.length > 0 ? followSystem : t('emptyFiles')}</div>}
+        : <div style={hintStyle}>{t('inheritedPrefix')}: {followSystem.length > 0 ? followSystem : t('emptyFiles')}</div>}
 
       <label style={coverLabelStyle}>
         <input
@@ -104,7 +104,7 @@ export function PreinjectPanel(props: {
             <FileStatus infos={files?.user} t={t} />
           </div>
         )
-        : <div style={hintStyle}>{t('followUser')}: {followUser.length > 0 ? followUser : t('emptyFiles')}</div>}
+        : <div style={hintStyle}>{t('inheritedPrefix')}: {followUser.length > 0 ? followUser : t('emptyFiles')}</div>}
 
       <label style={coverLabelStyle}>
         <input
@@ -130,7 +130,7 @@ export function PreinjectPanel(props: {
         )
         : (
           <div style={hintStyle}>
-            {t('followSuppress')}: {followSuppress.length > 0 ? followSuppress : t('emptyFiles')}
+            {t('inheritedPrefix')}: {followSuppress.length > 0 ? followSuppress : t('emptyFiles')}
           </div>
         )}
 

@@ -70,7 +70,7 @@ export function MemoryPanel(props: {
       value={cfg[key]}
       disabled={saving || !enabled}
       placeholder={placeholder}
-      style={{ ...inputStyle, width: 220 }}
+      style={{ ...inputStyle, maxWidth: 220, flex: '1 1 160px' }}
       onChange={event => { setCfg({ ...cfg, [key]: event.target.value }); markDirty() }}
     />
   )
@@ -110,7 +110,7 @@ export function MemoryPanel(props: {
             />
           </div>
         )
-        : <div style={hintStyle}>{t('followDbPath')}: {follow.dbPath}</div>}
+        : <div style={hintStyle}>{t('inheritedPrefix')}: {follow.dbPath}</div>}
 
       <label style={{ ...coverLabelStyle, opacity: enabled ? 1 : 0.5 }}>
         <input
@@ -134,7 +134,7 @@ export function MemoryPanel(props: {
             />
           </div>
         )
-        : <div style={hintStyle}>{t('followDbPath')}: {follow.owner}</div>}
+        : <div style={hintStyle}>{t('inheritedPrefix')}: {follow.owner}</div>}
 
       <label style={{ ...coverLabelStyle, opacity: enabled ? 1 : 0.5 }}>
         <input
@@ -205,7 +205,7 @@ export function MemoryPanel(props: {
         )
         : (
           <div style={hintStyle}>
-            {t('followAutoinject')}: {follow.dream.enabled ? t('on') : t('off')}
+            {t('inheritedPrefix')}: {follow.dream.enabled ? t('on') : t('off')}
             {' · '}{t('dreamInterval')}{Math.round((follow.dream.intervalMs / 3600000) * 10) / 10}
             {' · '}{t('dreamBatch')}{follow.dream.batch}
             {follow.dream.provider.length > 0 ? ` · ${follow.dream.provider}/${follow.dream.model}` : ''}
