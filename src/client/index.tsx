@@ -1,28 +1,17 @@
 /**
  * 洛洛可设置页（浏览器半侧入口）。
  *
- * 顶部 chips 选作用域（公共默认 + 各已挂载本插件的 preset），下方按模块分三节：
+ * 顶部标题栏 + 自动换行预设选择器，下方按模块分三张折叠卡片：
  *   - 上下文注入（PreinjectPanel）
  *   - 素材库（DatasPanel）
- *   - 记忆与定时反思（MemoryPanel）
- *
- * 数据走宿主自己的 HTTP 路由（见 api.ts），不碰 Remote/configForms。
+ *   - 记忆系统（MemoryPanel）
  */
 import { useCallback, useEffect, useState } from 'react'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import { en, zh } from './locales.js'
 import { fetchState, type StateBody } from './api.js'
-import {
-  RorokoIcon,
-  Section,
-  buttonStyle,
-  chipActiveStyle,
-  chipStyle,
-  chipsRowStyle,
-  groupLabelStyle,
-  hintStyle,
-  type Translate,
-} from './shared.js'
+import { ROROKO_CSS } from './styles.js'
+import { RorokoIcon, Section, type SectionBadge, type Translate } from './shared.js'
 import { PreinjectPanel } from './panels/PreinjectPanel.js'
 import { DatasPanel } from './panels/DatasPanel.js'
 import { MemoryPanel } from './panels/MemoryPanel.js'
@@ -82,22 +71,33 @@ export function RorokoSettingsPage(props: { t: Translate }): React.ReactElement 
 
   if (error !== null) {
     return (
-      <div style={{ padding: '6px 0', color: 'var(--dsw-text-secondary, #888)', fontSize: '0.9em' }}>
-        {t('failed')}: {error}
-        <div style={{ marginTop: 8 }}>
-          <button style={buttonStyle} onClick={() => { void load() }}>{t('refresh')}</button>
+      <div className="rt-root">
+        <style>{ROROKO_CSS}</style>
+        <div className="rt-empty-state">
+          <div className="rt-status-err">{t('failed')}: {error}</div>
+          <div>
+            <button type="button" className="rt-btn rt-btn-sm" onClick={() => { void load() }}>{t('refresh')}</button>
+          </div>
         </div>
       </div>
     )
   }
   if (state === null) {
-    return <div style={{ padding: '6px 0', color: 'var(--dsw-text-secondary, #888)', fontSize: '0.9em' }}>{t('loading')}</div>
+    return (
+      <div className="rt-root">
+        <style>{ROROKO_CSS}</style>
+        <div className="rt-scope-hint">{t('loading')}</div>
+      </div>
+    )
   }
   if (!state.mounted && state.datas?.mounted !== true && state.memory?.mounted !== true) {
     return (
-      <div style={{ padding: '6px 0' }}>
-        <div style={{ fontWeight: 600 }}>{t('notMounted')}</div>
-        <div style={hintStyle}>{t('notMountedHint')}</div>
+      <div className="rt-root">
+        <style>{ROROKO_CSS}</style>
+        <div className="rt-empty-state">
+          <div className="rt-title">{t('notMounted')}</div>
+          <div className="rt-scope-hint">{t('notMountedHint')}</div>
+        </div>
       </div>
     )
   }
@@ -127,63 +127,90 @@ export function RorokoSettingsPage(props: { t: Translate }): React.ReactElement 
       : scope
   }
 
-  const scopeBadge = (hasOverride: boolean): string => {
-    if (current === 'common') return hasOverride ? t('badgeConfigured') : t('badgeDefault')
-    return hasOverride ? t('badgeOverridden') : t('badgeInherit')
+  const scopeBadge = (hasOverride: boolean): SectionBadge => {
+    if (current === 'common') {
+      return hasOverride
+        ? { text: t('badgeConfigured'), tone: 'accent' }
+        : { text: t('badgeDefault'), tone: 'default' }
+    }
+    return hasOverride
+      ? { text: t('badgeOverridden'), tone: 'accent' }
+      : { text: t('badgeInherit'), tone: 'default' }
   }
 
   const sectionOf = (
-    key: string,
+    key: 'preinject' | 'datas' | 'memory',
     title: string,
     hint: string,
-    badges: string[],
+    badges: SectionBadge[],
     body: React.ReactNode,
   ): React.ReactElement => (
     <Section
+      icon={key}
       title={title}
       hint={hint}
       badges={badges}
       open={closed[key] !== true}
       onToggle={() => { setClosed(value => ({ ...value, [key]: !value[key] })) }}
-      collapseLabel={t('collapse')}
-      expandLabel={t('expand')}
     >
       {body}
     </Section>
   )
 
   return (
-    <div style={{ padding: '6px 0' }}>
-      <div style={{ color: 'var(--dsw-text-secondary, #888)', fontSize: '0.9em', marginBottom: 10 }}>
-        {t('title')} · {t('subtitle')} — {t('root')}: {state.root ?? '—'}
-      </div>
+    <div className="rt-root">
+      <style>{ROROKO_CSS}</style>
 
-      <div style={{ ...groupLabelStyle, marginBottom: 2 }}>{t('scopeLabel')}</div>
-      <div style={chipsRowStyle}>
-        {scopes.map(scope => {
-          const overridden = hasBucket(scope)
-          const statusTip = scope === 'common'
-            ? (overridden ? t('badgeConfigured') : t('badgeDefault'))
-            : (overridden ? t('badgeOverridden') : t('badgeInherit'))
-          return (
-            <button
-              key={`chip:${scope}`}
-              type="button"
-              title={`${scopeDetail(scope)} · ${statusTip}`}
-              style={scope === current ? chipActiveStyle : chipStyle}
-              onClick={() => { setActiveScope(scope) }}
-            >
-              <span style={{ opacity: overridden ? 1 : 0.4 }}>{overridden ? '●' : '○'}</span>
-              {scopeLabel(scope)}
-            </button>
-          )
-        })}
-      </div>
+      <header className="rt-header">
+        <div className="rt-header-left">
+          <span className="rt-logo">
+            <RorokoIcon size={18} active />
+          </span>
+          <div className="rt-title-wrap">
+            <div className="rt-title-row">
+              <span className="rt-title">{t('title')}</span>
+              <span className="rt-badge">v{state.version}</span>
+            </div>
+            <div className="rt-subtitle" title={state.root}>
+              {t('root')}: {state.root ?? '—'}
+            </div>
+          </div>
+        </div>
+        <button type="button" className="rt-btn rt-btn-sm" onClick={() => { void load() }}>
+          {t('refresh')}
+        </button>
+      </header>
 
-      <div style={{ ...hintStyle, marginBottom: 10 }}>
-        {current === 'common'
-          ? t('commonHint')
-          : `${t('applyTo')}: ${scopeDetail(current)} — ${t('presetHint')}`}
+      <div className="rt-scope-box">
+        <div className="rt-scope-top">
+          <span className="rt-scope-label">{t('scopeLabel')}</span>
+          <span className="rt-badge is-accent">{scopeDetail(current)}</span>
+        </div>
+        <div className="rt-chips">
+          {scopes.map(scope => {
+            const overridden = hasBucket(scope)
+            const statusTip = scope === 'common'
+              ? (overridden ? t('badgeConfigured') : t('badgeDefault'))
+              : (overridden ? t('badgeOverridden') : t('badgeInherit'))
+            return (
+              <button
+                key={`chip:${scope}`}
+                type="button"
+                title={`${scopeDetail(scope)} · ${statusTip}`}
+                className={`rt-chip${scope === current ? ' is-active' : ''}`}
+                onClick={() => { setActiveScope(scope) }}
+              >
+                <span className={`rt-dot${overridden ? ' is-on' : ''}`} />
+                {scopeLabel(scope)}
+              </button>
+            )
+          })}
+        </div>
+        <div className="rt-scope-hint">
+          {current === 'common'
+            ? t('commonHint')
+            : `${t('applyTo')}: ${scopeDetail(current)} — ${t('presetHint')}`}
+        </div>
       </div>
 
       {state.mounted
@@ -210,7 +237,9 @@ export function RorokoSettingsPage(props: { t: Translate }): React.ReactElement 
           t('datasTitle'),
           t('datasHint'),
           [
-            (datas.presets[current]?.enabled ?? datas.effective[current]?.enabled ?? false) ? t('on') : t('off'),
+            (datas.presets[current]?.enabled ?? datas.effective[current]?.enabled ?? false)
+              ? { text: t('on'), tone: 'success' }
+              : { text: t('off'), tone: 'default' },
             scopeBadge(datas.presets[current] !== undefined),
           ],
           <DatasPanel
@@ -231,7 +260,9 @@ export function RorokoSettingsPage(props: { t: Translate }): React.ReactElement 
           t('memoryTitle'),
           t('memoryHint'),
           [
-            (memory.presets[current]?.enabled ?? memory.effective[current]?.enabled ?? false) ? t('on') : t('off'),
+            (memory.presets[current]?.enabled ?? memory.effective[current]?.enabled ?? false)
+              ? { text: t('on'), tone: 'success' }
+              : { text: t('off'), tone: 'default' },
             scopeBadge(memory.presets[current] !== undefined),
           ],
           <MemoryPanel

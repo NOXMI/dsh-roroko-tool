@@ -1,5 +1,5 @@
 /**
- * 设置页公共样式、通用保存状态机与基础 UI 元件。
+ * 设置页公共图标、交互组件与通用异步保存状态机。
  */
 import { useState } from 'react'
 import { saveConfig, type FileInfo } from './api.js'
@@ -11,115 +11,38 @@ export type Translate = (key: LocaleKey) => string
 /** 左栏一级图标。 */
 export function RorokoIcon({ size = 18, active = false }: { size?: number; active?: boolean }): React.ReactElement {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ opacity: active ? 1 : 0.72 }}>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ opacity: active ? 1 : 0.78 }}>
       <path d="M4 17.5V9.2L12 4l8 5.2v8.3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M8.3 20v-6.2h7.4V20" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
 
-export const buttonStyle: React.CSSProperties = {
-  background: 'none',
-  border: '1px solid var(--dsw-text-secondary, #888)',
-  borderRadius: 4,
-  color: 'var(--dsw-text-secondary, #888)',
-  cursor: 'pointer',
-  fontSize: '0.85em',
-  lineHeight: 1.2,
-  padding: '2px 8px',
-}
-
-export const inputStyle: React.CSSProperties = {
-  background: 'var(--dsw-surface-secondary, rgba(128,128,128,.08))',
-  border: '1px solid var(--dsw-text-secondary, #666)',
-  borderRadius: 4,
-  boxSizing: 'border-box',
-  color: 'var(--dsw-text-primary, #eee)',
-  fontFamily: 'inherit',
-  fontSize: '0.9em',
-  padding: '4px 8px',
-  width: '100%',
-}
-
-export const hintStyle: React.CSSProperties = {
-  color: 'var(--dsw-text-secondary, #888)',
-  fontSize: '0.8em',
-  marginTop: 2,
-}
-
-export const groupLabelStyle: React.CSSProperties = {
-  color: 'var(--dsw-text-secondary, #888)',
-  display: 'block',
-  fontSize: '0.85em',
-  marginBottom: 4,
-  marginTop: 8,
-}
-
-export const cardStyle: React.CSSProperties = {
-  border: '1px solid var(--dsw-text-secondary, #444)',
-  borderRadius: 6,
-  margin: '8px 0',
-  padding: '8px 10px',
-}
-
-export const cardHeadStyle: React.CSSProperties = {
-  alignItems: 'center',
-  background: 'none',
-  border: 'none',
-  color: 'inherit',
-  cursor: 'pointer',
-  display: 'flex',
-  fontFamily: 'inherit',
-  fontSize: '0.95em',
-  gap: 8,
-  padding: 0,
-  textAlign: 'left',
-  width: '100%',
-}
-
-export const badgeStyle: React.CSSProperties = {
-  border: '1px solid var(--dsw-text-secondary, #666)',
-  borderRadius: 4,
-  color: 'var(--dsw-text-secondary, #888)',
-  fontSize: '0.78em',
-  padding: '1px 6px',
-}
-
-export const chipsRowStyle: React.CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 6,
-  margin: '4px 0 10px',
-}
-
-export const chipStyle: React.CSSProperties = {
-  ...buttonStyle,
-  alignItems: 'center',
-  borderRadius: 6,
-  display: 'inline-flex',
-  flex: '0 0 auto',
-  gap: 5,
-  fontSize: '0.85em',
-  padding: '4px 10px',
-  whiteSpace: 'nowrap',
-}
-
-export const chipActiveStyle: React.CSSProperties = {
-  ...chipStyle,
-  background: 'var(--dsw-surface-secondary, rgba(128,128,128,.18))',
-  borderColor: 'var(--dsw-text-primary, #ddd)',
-  color: 'var(--dsw-text-primary, #eee)',
-  fontWeight: 600,
-}
-
-export const coverLabelStyle: React.CSSProperties = {
-  alignItems: 'center',
-  cursor: 'pointer',
-  display: 'flex',
-  flexWrap: 'wrap',
-  fontSize: '0.88em',
-  gap: 6,
-  marginTop: 8,
+/** 子模块图标（preinject / datas / memory）。 */
+export function ModuleIcon({ kind }: { kind: 'preinject' | 'datas' | 'memory' }): React.ReactElement {
+  if (kind === 'preinject') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 3L3 7.5 12 12l9-4.5L12 3Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+        <path d="M3 12l9 4.5 9-4.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M3 16.5L12 21l9-4.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+  if (kind === 'datas') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <ellipse cx="12" cy="6" rx="7.5" ry="3" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M4.5 6v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V6" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M4.5 12v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6" stroke="currentColor" strokeWidth="1.7" />
+      </svg>
+    )
+  }
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 3l1.8 4.9L19 9.7l-4.2 3.1 1.4 5.2L12 15l-4.2 3 1.4-5.2L5 9.7l5.2-1.8L12 3Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  )
 }
 
 /** 三个模块面板共用的异步保存/重置状态机。 */
@@ -162,21 +85,117 @@ export function useSaveAction(
   }
 }
 
-/** 参数面板共用外壳。 */
-export function PanelShell(props: { children: React.ReactNode }): React.ReactElement {
+/** 现代拨动开关。 */
+export function ToggleSwitch(props: {
+  checked: boolean
+  disabled?: boolean
+  label?: string
+  onChange: () => void
+}): React.ReactElement {
+  const { checked, disabled = false, label, onChange } = props
   return (
-    <div style={{
-      background: 'var(--dsw-surface-secondary, rgba(128,128,128,.06))',
-      borderRadius: 6,
-      margin: '8px 0 4px',
-      padding: '10px 12px',
-    }}>
-      {props.children}
+    <label className={`rt-switch${disabled ? ' is-disabled' : ''}`}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
+      <span className="rt-switch-track" aria-hidden="true" />
+      {label !== undefined ? <span className="rt-switch-label">{label}</span> : null}
+    </label>
+  )
+}
+
+/** 徽标项定义。 */
+export interface SectionBadge {
+  text: string
+  tone?: 'default' | 'accent' | 'success' | 'danger'
+}
+
+/** 可折叠模块卡片。 */
+export function Section(props: {
+  icon: 'preinject' | 'datas' | 'memory'
+  title: string
+  hint: string
+  badges: SectionBadge[]
+  open: boolean
+  onToggle: () => void
+  children: React.ReactNode
+}): React.ReactElement {
+  return (
+    <section className="rt-card">
+      <button type="button" className="rt-card-head" onClick={props.onToggle} aria-expanded={props.open}>
+        <span className="rt-card-icon">
+          <ModuleIcon kind={props.icon} />
+        </span>
+        <span className="rt-card-meta">
+          <span className="rt-card-title-row">
+            <span className="rt-card-title">{props.title}</span>
+          </span>
+          <span className="rt-card-desc">{props.hint}</span>
+        </span>
+        <span className="rt-card-right">
+          {props.badges.map(item => (
+            <span
+              key={item.text}
+              className={`rt-badge${item.tone !== undefined && item.tone !== 'default' ? ` is-${item.tone}` : ''}`}
+            >
+              {item.text}
+            </span>
+          ))}
+          <span className={`rt-chevron${props.open ? ' is-open' : ''}`} aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
+        </span>
+      </button>
+      {props.open ? <div className="rt-card-body">{props.children}</div> : null}
+    </section>
+  )
+}
+
+/** 参数分组外壳：带标题、说明与右上角“自定义”开关。 */
+export function SettingGroup(props: {
+  title: string
+  hint?: string
+  customized: boolean
+  disabled?: boolean
+  dimmed?: boolean
+  inheritedText: string
+  inheritedLabel: string
+  onToggleCustomize: () => void
+  children: React.ReactNode
+}): React.ReactElement {
+  const {
+    title,
+    hint,
+    customized,
+    disabled = false,
+    dimmed = false,
+    inheritedText,
+    inheritedLabel,
+    onToggleCustomize,
+    children,
+  } = props
+  return (
+    <div className={`rt-group${dimmed ? ' is-dimmed' : ''}`}>
+      <div className="rt-group-head">
+        <div>
+          <div className="rt-group-title">{title}</div>
+          {hint !== undefined ? <div className="rt-group-hint">{hint}</div> : null}
+        </div>
+        <ToggleSwitch checked={customized} disabled={disabled} onChange={onToggleCustomize} />
+      </div>
+      {customized
+        ? children
+        : (
+          <div className="rt-inherited">
+            <span className="rt-inherited-tag">{inheritedLabel}:</span>
+            <span>{inheritedText}</span>
+          </div>
+        )}
     </div>
   )
 }
 
-/** 底部保存 / 重置按钮条 + 状态反馈。 */
+/** 底部保存 / 恢复默认操作栏。 */
 export function ActionBar(props: {
   t: Translate
   saving: boolean
@@ -187,45 +206,15 @@ export function ActionBar(props: {
 }): React.ReactElement {
   const { t, saving, saved, saveError, onSave, onReset } = props
   return (
-    <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-      <button type="button" disabled={saving} style={buttonStyle} onClick={onSave}>
+    <div className="rt-footer">
+      <button type="button" disabled={saving} className="rt-btn rt-btn-primary" onClick={onSave}>
         {saving ? t('saving') : t('save')}
       </button>
-      <button type="button" disabled={saving} style={buttonStyle} onClick={onReset}>
+      <button type="button" disabled={saving} className="rt-btn" onClick={onReset}>
         {t('resetScope')}
       </button>
-      {saved
-        ? <span style={{ color: 'var(--dsw-text-success, #46a758)', fontSize: '0.8em' }}>{t('saved')}</span>
-        : null}
-      {saveError === null
-        ? null
-        : <span style={{ color: 'var(--dsw-text-danger, #e5484d)', fontSize: '0.8em' }}>{t('saveFailed')}: {saveError}</span>}
-    </div>
-  )
-}
-
-/** 可折叠模块分节外壳。 */
-export function Section(props: {
-  title: string
-  hint: string
-  badges: string[]
-  open: boolean
-  onToggle: () => void
-  collapseLabel: string
-  expandLabel: string
-  children: React.ReactNode
-}): React.ReactElement {
-  return (
-    <div style={cardStyle}>
-      <button type="button" style={cardHeadStyle} onClick={props.onToggle}>
-        <span style={{ fontWeight: 600 }}>{props.open ? '▾' : '▸'} {props.title}</span>
-        {props.badges.map(item => <span key={item} style={badgeStyle}>{item}</span>)}
-        <span style={{ ...hintStyle, marginLeft: 'auto', marginTop: 0 }}>
-          {props.open ? props.collapseLabel : props.expandLabel}
-        </span>
-      </button>
-      <div style={hintStyle}>{props.hint}</div>
-      {props.open ? <div style={{ marginTop: 8 }}>{props.children}</div> : null}
+      {saved ? <span className="rt-status-ok">✓ {t('saved')}</span> : null}
+      {saveError !== null ? <span className="rt-status-err">✗ {t('saveFailed')}: {saveError}</span> : null}
     </div>
   )
 }
@@ -241,15 +230,15 @@ export function FileListEditor(props: {
 }): React.ReactElement {
   const { files, busy, placeholder, addLabel, deleteLabel, onChange } = props
   return (
-    <div>
+    <div className="rt-file-list">
       {files.map((file, index) => (
-        <div key={`file-${String(index)}`} style={{ display: 'flex', gap: 6, marginBottom: 4, alignItems: 'center' }}>
+        <div key={`file-${String(index)}`} className="rt-file-row">
           <input
             type="text"
             value={file}
             disabled={busy}
             placeholder={placeholder}
-            style={inputStyle}
+            className="rt-input rt-input-mono"
             onChange={event => {
               const next = files.slice()
               next[index] = event.target.value
@@ -260,13 +249,18 @@ export function FileListEditor(props: {
             type="button"
             disabled={busy}
             title={deleteLabel}
-            style={{ ...buttonStyle, flexShrink: 0 }}
+            aria-label={deleteLabel}
+            className="rt-btn rt-btn-icon"
             onClick={() => { onChange(files.filter((_, i) => i !== index)) }}
-          >✕</button>
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </button>
         </div>
       ))}
-      <div style={{ marginTop: 4 }}>
-        <button type="button" disabled={busy} style={buttonStyle} onClick={() => { onChange([...files, '']) }}>
+      <div>
+        <button type="button" disabled={busy} className="rt-btn rt-btn-sm" onClick={() => { onChange([...files, '']) }}>
           {addLabel}
         </button>
       </div>
@@ -274,22 +268,25 @@ export function FileListEditor(props: {
   )
 }
 
-/** 清单读盘状态：就绪 / 缺失。 */
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  return `${(bytes / 1024).toFixed(1)} KB`
+}
+
+/** 清单读盘状态胶囊：就绪（含大小）/ 缺失。 */
 export function FileStatus(props: { infos: FileInfo[] | undefined; t: Translate }): React.ReactElement | null {
   const { infos, t } = props
   if (infos === undefined || infos.length === 0) return null
   return (
-    <div style={{ ...hintStyle, marginTop: 6 }}>
-      {infos.map((info, index) => (
-        <span key={info.path}>
-          {index > 0 ? ' · ' : ''}
-          <span style={{
-            color: info.exists
-              ? 'var(--dsw-text-success, #46a758)'
-              : 'var(--dsw-text-danger, #e5484d)',
-          }}>
-            {info.name} {info.exists ? `✓ ${t('present')}` : `✗ ${t('missing')}`}
-          </span>
+    <div className="rt-file-pills">
+      {infos.map(info => (
+        <span
+          key={info.path}
+          title={info.path}
+          className={`rt-badge ${info.exists ? 'is-success' : 'is-danger'}`}
+        >
+          {info.exists ? '✓' : '✗'} {info.name}
+          {info.exists ? ` · ${formatBytes(info.bytes)}` : ` (${t('missing')})`}
         </span>
       ))}
     </div>

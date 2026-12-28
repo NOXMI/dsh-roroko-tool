@@ -1,15 +1,12 @@
 /**
- * 记忆（memory）面板：总开关、库路径、owner 桶、dream 定时反思与手动触发。
+ * 记忆系统（memory）面板：总开关、数据库路径、记忆分区（Owner）、Dream 定时反思与手动触发。
  */
 import { useState } from 'react'
 import { runDream, type DreamBody, type DreamConfig, type MemoryBucket, type MemoryEffective } from '../api.js'
 import {
   ActionBar,
-  PanelShell,
-  buttonStyle,
-  coverLabelStyle,
-  hintStyle,
-  inputStyle,
+  SettingGroup,
+  ToggleSwitch,
   useSaveAction,
   type Translate,
 } from '../shared.js'
@@ -52,7 +49,7 @@ export function MemoryPanel(props: {
     setDreamNote(null)
     void runDream()
       .then(ack => {
-        if (!ack.ok) throw new Error(ack.reason ?? 'dream 失败')
+        if (!ack.ok) throw new Error(ack.reason ?? 'Dream 执行失败')
         setDreamNote(ack.result?.note ?? null)
         return onSaved()
       })
@@ -60,157 +57,145 @@ export function MemoryPanel(props: {
       .finally(() => { setDreamBusy(false) })
   }
 
-  const hours = (): number => Math.round((cfg.intervalMs / 3600000) * 10) / 10
-  const text = (
+  const hours = Math.round((cfg.intervalMs / 3600000) * 10) / 10
+  const textField = (
     key: 'provider' | 'model' | 'preset' | 'cwd',
+    label: string,
     placeholder: string,
+    mono = false,
   ): React.ReactElement => (
-    <input
-      type="text"
-      value={cfg[key]}
-      disabled={saving || !enabled}
-      placeholder={placeholder}
-      style={{ ...inputStyle, maxWidth: 220, flex: '1 1 160px' }}
-      onChange={event => { setCfg({ ...cfg, [key]: event.target.value }); markDirty() }}
-    />
+    <label className="rt-field">
+      <span className="rt-field-label">{label}</span>
+      <input
+        type="text"
+        value={cfg[key]}
+        disabled={saving || !enabled}
+        placeholder={placeholder}
+        className={`rt-input${mono ? ' rt-input-mono' : ''}`}
+        onChange={event => { setCfg({ ...cfg, [key]: event.target.value }); markDirty() }}
+      />
+    </label>
   )
 
+  const inheritedDream = [
+    follow.dream.enabled ? t('on') : t('off'),
+    `${t('dreamInterval')} ${Math.round((follow.dream.intervalMs / 3600000) * 10) / 10}`,
+    `${t('dreamBatch')} ${follow.dream.batch}`,
+    follow.dream.provider.length > 0 ? `${follow.dream.provider}/${follow.dream.model}` : null,
+  ].filter(Boolean).join(' · ')
+
   return (
-    <PanelShell>
-      <label style={{ ...coverLabelStyle, fontWeight: 600 }}>
-        <input
-          type="checkbox"
+    <>
+      <div className="rt-master-row">
+        <div className="rt-master-text">
+          <div className="rt-master-title">{t('memoryEnabled')}</div>
+          <div className="rt-master-hint">{t('memoryEnabledHint')}</div>
+        </div>
+        <ToggleSwitch
           checked={enabled}
           disabled={saving}
           onChange={() => { setEnabled(value => !value); markDirty() }}
         />
-        {t('memoryEnabled')}
-      </label>
-      <div style={{ ...hintStyle, marginBottom: 6 }}>{t('memoryEnabledHint')}</div>
+      </div>
 
-      <label style={{ ...coverLabelStyle, opacity: enabled ? 1 : 0.5 }}>
+      <SettingGroup
+        title={t('coverDbPath')}
+        customized={coverPath}
+        disabled={saving || !enabled}
+        dimmed={!enabled}
+        inheritedLabel={t('inheritedPrefix')}
+        inheritedText={follow.dbPath}
+        onToggleCustomize={() => { setCoverPath(value => !value); markDirty() }}
+      >
         <input
-          type="checkbox"
-          checked={coverPath}
+          type="text"
+          value={dbPath}
           disabled={saving || !enabled}
-          onChange={() => { setCoverPath(value => !value); markDirty() }}
+          placeholder={t('dbPathHint')}
+          className="rt-input rt-input-mono"
+          onChange={event => { setDbPath(event.target.value); markDirty() }}
         />
-        {t('coverDbPath')}
-      </label>
-      {coverPath
-        ? (
-          <div>
+      </SettingGroup>
+
+      <SettingGroup
+        title={t('coverOwner')}
+        customized={coverOwner}
+        disabled={saving || !enabled}
+        dimmed={!enabled}
+        inheritedLabel={t('inheritedPrefix')}
+        inheritedText={follow.owner}
+        onToggleCustomize={() => { setCoverOwner(value => !value); markDirty() }}
+      >
+        <input
+          type="text"
+          value={owner}
+          disabled={saving || !enabled}
+          placeholder={t('ownerHint')}
+          className="rt-input rt-input-mono"
+          onChange={event => { setOwner(event.target.value); markDirty() }}
+        />
+      </SettingGroup>
+
+      <SettingGroup
+        title={t('coverDream')}
+        customized={coverDream}
+        disabled={saving || !enabled}
+        dimmed={!enabled}
+        inheritedLabel={t('inheritedPrefix')}
+        inheritedText={inheritedDream}
+        onToggleCustomize={() => { setCoverDream(value => !value); markDirty() }}
+      >
+        <div className="rt-inline-toggles">
+          <ToggleSwitch
+            checked={cfg.enabled}
+            disabled={saving || !enabled}
+            label={t('dreamEnabled')}
+            onChange={() => { setCfg({ ...cfg, enabled: !cfg.enabled }); markDirty() }}
+          />
+        </div>
+        <div className="rt-grid-2">
+          <label className="rt-field">
+            <span className="rt-field-label">{t('dreamInterval')}</span>
             <input
-              type="text"
-              value={dbPath}
+              type="number"
+              min={0.1}
+              max={24}
+              step={0.5}
+              value={hours}
               disabled={saving || !enabled}
-              placeholder={t('dbPathHint')}
-              style={inputStyle}
-              onChange={event => { setDbPath(event.target.value); markDirty() }}
+              className="rt-input"
+              onChange={event => {
+                const next = Number(event.target.value)
+                setCfg({
+                  ...cfg,
+                  intervalMs: Number.isFinite(next) ? Math.round(next * 3600000) : cfg.intervalMs,
+                })
+                markDirty()
+              }}
             />
-          </div>
-        )
-        : <div style={hintStyle}>{t('inheritedPrefix')}: {follow.dbPath}</div>}
-
-      <label style={{ ...coverLabelStyle, opacity: enabled ? 1 : 0.5 }}>
-        <input
-          type="checkbox"
-          checked={coverOwner}
-          disabled={saving || !enabled}
-          onChange={() => { setCoverOwner(value => !value); markDirty() }}
-        />
-        {t('coverOwner')}
-      </label>
-      {coverOwner
-        ? (
-          <div>
+          </label>
+          <label className="rt-field">
+            <span className="rt-field-label">{t('dreamBatch')}</span>
             <input
-              type="text"
-              value={owner}
+              type="number"
+              min={1}
+              max={50}
+              value={cfg.batch}
               disabled={saving || !enabled}
-              placeholder={t('ownerHint')}
-              style={{ ...inputStyle, width: 180 }}
-              onChange={event => { setOwner(event.target.value); markDirty() }}
+              className="rt-input"
+              onChange={event => {
+                const next = Number(event.target.value)
+                setCfg({ ...cfg, batch: Number.isFinite(next) ? Math.trunc(next) : cfg.batch })
+                markDirty()
+              }}
             />
-          </div>
-        )
-        : <div style={hintStyle}>{t('inheritedPrefix')}: {follow.owner}</div>}
-
-      <label style={{ ...coverLabelStyle, opacity: enabled ? 1 : 0.5 }}>
-        <input
-          type="checkbox"
-          checked={coverDream}
-          disabled={saving || !enabled}
-          onChange={() => { setCoverDream(value => !value); markDirty() }}
-        />
-        {t('coverDream')}
-      </label>
-      {coverDream
-        ? (
-          <div>
-            <div style={coverLabelStyle}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={cfg.enabled}
-                  disabled={saving || !enabled}
-                  onChange={() => { setCfg({ ...cfg, enabled: !cfg.enabled }); markDirty() }}
-                />
-                {t('dreamEnabled')}
-              </label>
-            </div>
-            <div style={coverLabelStyle}>
-              <span>{t('dreamInterval')}</span>
-              <input
-                type="number"
-                min={0.1}
-                max={24}
-                step={0.5}
-                value={hours()}
-                disabled={saving || !enabled}
-                style={{ ...inputStyle, width: 90 }}
-                onChange={event => {
-                  const next = Number(event.target.value)
-                  setCfg({
-                    ...cfg,
-                    intervalMs: Number.isFinite(next) ? Math.round(next * 3600000) : cfg.intervalMs,
-                  })
-                  markDirty()
-                }}
-              />
-              <span>{t('dreamBatch')}</span>
-              <input
-                type="number"
-                min={1}
-                max={50}
-                value={cfg.batch}
-                disabled={saving || !enabled}
-                style={{ ...inputStyle, width: 90 }}
-                onChange={event => {
-                  const next = Number(event.target.value)
-                  setCfg({ ...cfg, batch: Number.isFinite(next) ? Math.trunc(next) : cfg.batch })
-                  markDirty()
-                }}
-              />
-            </div>
-            <div style={coverLabelStyle}>
-              <span>{t('dreamProvider')}</span>{text('provider', 'deepseek')}
-              <span>{t('dreamModel')}</span>{text('model', 'deepseek-chat')}
-            </div>
-            <div style={coverLabelStyle}>
-              <span>{t('dreamPreset')}</span>{text('preset', 'roroko')}
-              <span>{t('dreamCwd')}</span>{text('cwd', '/root/roroko-workplace')}
-            </div>
-          </div>
-        )
-        : (
-          <div style={hintStyle}>
-            {t('inheritedPrefix')}: {follow.dream.enabled ? t('on') : t('off')}
-            {' · '}{t('dreamInterval')}{Math.round((follow.dream.intervalMs / 3600000) * 10) / 10}
-            {' · '}{t('dreamBatch')}{follow.dream.batch}
-            {follow.dream.provider.length > 0 ? ` · ${follow.dream.provider}/${follow.dream.model}` : ''}
-          </div>
-        )}
+          </label>
+          {textField('provider', t('dreamProvider'), 'deepseek', true)}
+          {textField('model', t('dreamModel'), 'deepseek-chat', true)}
+          {textField('preset', t('dreamPreset'), 'roroko', true)}
+          {textField('cwd', t('dreamCwd'), '/root/roroko-workplace', true)}
+        </div>
+      </SettingGroup>
 
       <ActionBar
         t={t}
@@ -221,17 +206,23 @@ export function MemoryPanel(props: {
         onReset={() => { run({ preset: scope, section: 'memory', reset: true }) }}
       />
 
-      <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-        <button type="button" disabled={saving || dreamBusy} style={buttonStyle} onClick={reflectNow}>
+      <div className="rt-dream-bar">
+        <button
+          type="button"
+          disabled={saving || dreamBusy}
+          className="rt-btn rt-btn-accent rt-btn-sm"
+          onClick={reflectNow}
+        >
           {dreamBusy ? t('dreamRunning') : t('dreamNow')}
         </button>
-        <span style={hintStyle}>
-          {dream.started ? null : `${t('dreamIdle')} · `}
-          {dream.last?.at !== undefined ? `${t('dreamLast')}: ${dream.last.at}` : ''}
-          {dream.last?.note !== undefined ? ` · ${dream.last.note}` : ''}
-          {dreamNote !== null ? ` · ${dreamNote}` : ''}
-        </span>
+        <div className="rt-dream-info">
+          <span className={`rt-dot${dream.started ? ' is-success' : ''}`} />
+          {!dream.started ? <span>{t('dreamIdle')}</span> : null}
+          {dream.last?.at !== undefined ? <span>{t('dreamLast')}: {dream.last.at}</span> : null}
+          {dream.last?.note !== undefined ? <span>· {dream.last.note}</span> : null}
+          {dreamNote !== null ? <span>· {dreamNote}</span> : null}
+        </div>
       </div>
-    </PanelShell>
+    </>
   )
 }

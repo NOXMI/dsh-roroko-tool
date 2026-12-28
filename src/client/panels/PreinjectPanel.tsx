@@ -1,5 +1,5 @@
 /**
- * 上下文注入（preinject）面板：系统层清单、用户层清单与系统段屏蔽清单。
+ * 上下文注入（preinject）面板：系统提示词文件、首轮用户消息文件与系统段屏蔽清单。
  */
 import { useState } from 'react'
 import type { Bucket, FileInfo, InjectConfig } from '../api.js'
@@ -7,9 +7,7 @@ import {
   ActionBar,
   FileListEditor,
   FileStatus,
-  PanelShell,
-  coverLabelStyle,
-  hintStyle,
+  SettingGroup,
   useSaveAction,
   type Translate,
 } from '../shared.js'
@@ -50,89 +48,68 @@ export function PreinjectPanel(props: {
     })
   }
 
-  const followSystem = effective?.systemFiles.join(' / ') ?? ''
-  const followUser = effective?.userFiles.join(' / ') ?? ''
-  const followSuppress = effective?.suppressSections.join(' / ') ?? ''
+  const followSystem = effective?.systemFiles.join(' · ') ?? ''
+  const followUser = effective?.userFiles.join(' · ') ?? ''
+  const followSuppress = effective?.suppressSections.join(' · ') ?? ''
 
   return (
-    <PanelShell>
-      <label style={coverLabelStyle}>
-        <input
-          type="checkbox"
-          checked={coverSystem}
-          disabled={saving}
-          onChange={() => { setCoverSystem(value => !value); markDirty() }}
+    <>
+      <SettingGroup
+        title={t('coverSystem')}
+        customized={coverSystem}
+        disabled={saving}
+        inheritedLabel={t('inheritedPrefix')}
+        inheritedText={followSystem.length > 0 ? followSystem : t('emptyFiles')}
+        onToggleCustomize={() => { setCoverSystem(value => !value); markDirty() }}
+      >
+        <FileListEditor
+          files={systemFiles}
+          busy={saving}
+          placeholder={t('filesHint')}
+          addLabel={t('addFile')}
+          deleteLabel={t('deleteRow')}
+          onChange={next => { setSystemFiles(next); markDirty() }}
         />
-        {t('coverSystem')}
-      </label>
-      {coverSystem
-        ? (
-          <div>
-            <FileListEditor
-              files={systemFiles}
-              busy={saving}
-              placeholder={t('filesHint')}
-              addLabel={t('addFile')}
-              deleteLabel={t('deleteRow')}
-              onChange={next => { setSystemFiles(next); markDirty() }}
-            />
-            <FileStatus infos={files?.system} t={t} />
-          </div>
-        )
-        : <div style={hintStyle}>{t('inheritedPrefix')}: {followSystem.length > 0 ? followSystem : t('emptyFiles')}</div>}
+        <FileStatus infos={files?.system} t={t} />
+      </SettingGroup>
 
-      <label style={coverLabelStyle}>
-        <input
-          type="checkbox"
-          checked={coverUser}
-          disabled={saving}
-          onChange={() => { setCoverUser(value => !value); markDirty() }}
+      <SettingGroup
+        title={t('coverUser')}
+        customized={coverUser}
+        disabled={saving}
+        inheritedLabel={t('inheritedPrefix')}
+        inheritedText={followUser.length > 0 ? followUser : t('emptyFiles')}
+        onToggleCustomize={() => { setCoverUser(value => !value); markDirty() }}
+      >
+        <FileListEditor
+          files={userFiles}
+          busy={saving}
+          placeholder={t('filesHint')}
+          addLabel={t('addFile')}
+          deleteLabel={t('deleteRow')}
+          onChange={next => { setUserFiles(next); markDirty() }}
         />
-        {t('coverUser')}
-      </label>
-      {coverUser
-        ? (
-          <div>
-            <FileListEditor
-              files={userFiles}
-              busy={saving}
-              placeholder={t('filesHint')}
-              addLabel={t('addFile')}
-              deleteLabel={t('deleteRow')}
-              onChange={next => { setUserFiles(next); markDirty() }}
-            />
-            <FileStatus infos={files?.user} t={t} />
-          </div>
-        )
-        : <div style={hintStyle}>{t('inheritedPrefix')}: {followUser.length > 0 ? followUser : t('emptyFiles')}</div>}
+        <FileStatus infos={files?.user} t={t} />
+      </SettingGroup>
 
-      <label style={coverLabelStyle}>
-        <input
-          type="checkbox"
-          checked={coverSuppress}
-          disabled={saving}
-          onChange={() => { setCoverSuppress(value => !value); markDirty() }}
+      <SettingGroup
+        title={t('coverSuppress')}
+        hint={t('suppressHint')}
+        customized={coverSuppress}
+        disabled={saving}
+        inheritedLabel={t('inheritedPrefix')}
+        inheritedText={followSuppress.length > 0 ? followSuppress : t('emptyFiles')}
+        onToggleCustomize={() => { setCoverSuppress(value => !value); markDirty() }}
+      >
+        <FileListEditor
+          files={suppressSections}
+          busy={saving}
+          placeholder={t('suppressHint')}
+          addLabel={t('addFile')}
+          deleteLabel={t('deleteRow')}
+          onChange={next => { setSuppressSections(next); markDirty() }}
         />
-        {t('coverSuppress')}
-      </label>
-      {coverSuppress
-        ? (
-          <div>
-            <FileListEditor
-              files={suppressSections}
-              busy={saving}
-              placeholder={t('suppressHint')}
-              addLabel={t('addFile')}
-              deleteLabel={t('deleteRow')}
-              onChange={next => { setSuppressSections(next); markDirty() }}
-            />
-          </div>
-        )
-        : (
-          <div style={hintStyle}>
-            {t('inheritedPrefix')}: {followSuppress.length > 0 ? followSuppress : t('emptyFiles')}
-          </div>
-        )}
+      </SettingGroup>
 
       <ActionBar
         t={t}
@@ -142,6 +119,6 @@ export function PreinjectPanel(props: {
         onSave={save}
         onReset={() => { run({ preset: scope, reset: true }) }}
       />
-    </PanelShell>
+    </>
   )
 }
