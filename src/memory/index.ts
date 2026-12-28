@@ -24,9 +24,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { ContentBlock } from '@deepseek-ai/dsh-llm'
-import { join } from 'node:path'
-import { homedir } from 'node:os'
+import { defaultRoot, resolveRoot, textRender } from '../bucket-store.js'
 import {
   MEMORY_ROUGH_DEFAULT_LIMIT, MEMORY_ROUGH_MAX_LIMIT, fmtCst, normalizeAdd, normalizeOwner,
   normalizeReflect,
@@ -41,6 +39,7 @@ import {
   runDreamSession, type DreamAgentsLike, type DreamPresetsLike, type DreamSessionsLike,
 } from './dream-session.js'
 import { readMemoryState, resolveMemory, type MemoryConfig } from './presets.js'
+import { createPresetTracker } from '../preset-tracker.js'
 import { registerMemoryMount } from '../state.js'
 
 export type { MemoryConfig } from './presets.js'
@@ -48,16 +47,10 @@ export {
   COMMON, DEFAULT_MEMORY_DB_PATH, DEFAULT_OWNER, memoryStateFile, memoryWiring, readMemoryState,
   resolveMemory, setMemoryBucket, clearMemoryBucket,
 } from './presets.js'
+export { defaultRoot }
 
 /** 子模块标识：只用于日志，不是独立插件。 */
 export const moduleName = 'roroko-memory'
-
-const dshHome = (): string => process.env.DSH_HOME ?? join(homedir(), '.dsh')
-
-/** 默认身份根（与 preinject / datas 同一个）。 */
-export function defaultRoot(): string {
-  return join(dshHome(), 'roroko')
-}
 
 /** ctx 上本模块用到的最小面。 */
 interface Surface {
@@ -65,11 +58,6 @@ interface Surface {
   effect(callback: () => unknown, label?: string): unknown
   on(event: string, listener: (...args: any[]) => unknown): unknown
   inject(services: string[], callback: (scope: Context) => void): unknown
-}
-
-/** 工具输出统一渲染：text content block。 */
-function textRender(_args: unknown, value: string): ContentBlock[] {
-  return [{ type: 'text', text: value }]
 }
 
 /** 工具入口：每次执行独立开关一条连接（与 roroko_datas_* 同款）。 */
@@ -96,12 +84,7 @@ export function mount(
 ): void {
   const surface = ctx as unknown as Surface
   const config: MemoryConfig = { ...rawConfig }
-  const root = rawConfig.root !== undefined && rawConfig.root.trim().length > 0
-    ? rawConfig.root.trim()
-    : defaultRoot()
-
-  /** 本实例最近一次在 pre-step 里见到的 preset id。 */
-  let activePreset: string | undefined
+  const root = resolveRoot(rawConfig.root)
 
   /** 服务缺席的告警只打一次（sync 每轮都跑，别刷屏）。 */
   let warnedNoService = false
@@ -114,7 +97,7 @@ export function mount(
    *
    * 为什么能做到"点一下就开"：`ctx.tools.register()` 返回注销函数，工具是 scope
    * 里的活注册表 —— 加了下一轮请求头就带上、撤了下一轮就消失。所以这里不靠重挂载，
-   * 靠每次 pre-step / agent/created 现读覆盖层后 start / stop。
+   * 靠每次 pre-step / agent/created / agent-preset/selected 现读覆盖层后 start / stop。
    */
   let started = false
   let disposers: Array<() => void> = []
@@ -125,28 +108,11 @@ export function mount(
 
   surface.effect(() => registerMemoryMount({ root, config, runtime }), 'memory.status()')
 
-  // 透传监听器：只记 preset，不改决策（放在 next 之前，尽早拿到）。
-  surface.on('agent/pre-step', (
-    payload: { agent?: { session?: { header?: { agentPreset?: string } } } },
-    next: () => Promise<unknown>,
-  ) => {
-    const presetId = payload.agent?.session?.header?.agentPreset
-    if (presetId !== undefined) activePreset = presetId
-    // 开或关在下一步之前对齐（设置页刚改完也能吃到）。
-    sync()
-    return next()
-  })
-
-  // 会话创建时就记（首装配可能早于首次 pre-step）。
-  surface.on('agent/created', (payload: { agent?: { session?: { header?: { agentPreset?: string } } } }) => {
-    const presetId = payload.agent?.session?.header?.agentPreset
-    if (presetId !== undefined) activePreset = presetId
-    sync()
-  })
+  const tracker = createPresetTracker(ctx, { onChange: () => sync() })
 
   /** 每次现读：preset 覆盖层可能刚被设置页改过。 */
   const resolved = (): ReturnType<typeof resolveMemory> =>
-    resolveMemory(config, readMemoryState(root), activePreset)
+    resolveMemory(config, readMemoryState(root), tracker.current())
 
   const dbPath = (): string => resolved().dbPath
   const owner = (): string => resolved().owner

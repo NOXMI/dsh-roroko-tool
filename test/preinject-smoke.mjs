@@ -85,13 +85,14 @@ const session = (id, agentPreset) => ({ agent: { session: { id, header: { agentP
 function boot(config = {}) {
   const fake = makeFake()
   apply(fake, { preinject: { root, ...config } })
+  const section = fake.sections.get('deployment:persona-prefix')
   return {
-    system: () => fake.variables.get('roroko_preinject_system')?.(),
+    system: (context) => (typeof section?.text === 'function' ? section.text(context) : section?.text),
     preStep: fake.listeners.get('agent/pre-step'),
     created: fake.listeners.get('agent/created'),
     selected: fake.listeners.get('agent-preset/selected'),
     assemble: fake.listeners.get('system-prompt/assemble'),
-    section: fake.sections.get('deployment:persona-prefix'),
+    section,
     harness: fake.sections.get('harness:identity'),
   }
 }
@@ -99,7 +100,8 @@ function boot(config = {}) {
 // ── 1. section 结构 ──
 const base = boot()
 check(base.section !== undefined, '注册了 deployment:persona-prefix')
-check(base.section?.text === '{{roroko_preinject_system}}', 'section 文本只是宏，不含正文')
+check(typeof base.section?.text === 'function', 'section text 是动态回调，每次装配现读')
+check(base.section?.interpolate === false, 'section 关闭变量插值，防止人设里的 {{}} 触发 0.4.0 严格校验失败')
 check(base.section?.order === 0, 'section order 走 getSectionOrder')
 check(base.harness !== undefined && base.harness.text === '', 'harness:identity 被空段顶掉')
 

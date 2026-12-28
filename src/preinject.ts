@@ -31,7 +31,10 @@ import { readFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import type {} from '@deepseek-ai/dsh-llm/types'
 import type { Context } from '@deepseek-ai/cordis'
+import { createPresetTracker, type SessionLike } from './preset-tracker.js'
+import { defaultRoot, resolveRoot } from './bucket-store.js'
 import { readState, resolveBucket, COMMON, type PreinjectBucket, type PreinjectState } from './presets.js'
 import { registerMount, type MountStatus } from './state.js'
 
@@ -39,10 +42,9 @@ import { registerMount, type MountStatus } from './state.js'
 export const moduleName = 'roroko-preinject'
 
 /**
- * 消息来源是 merge-extensible 的和类型：每个生产者在自己模块里声明自己的 kind。
- * v4 之后没有 catch-all 的 `plugin` kind，所以这里必须自己登记。
+ * 消息来源是 merge-extensible 的和类型：DSH 0.4.0 起统一在 `@deepseek-ai/dsh-llm/types` 声明。
  */
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'roroko-preinject': { kind: 'roroko-preinject' }
   }
@@ -52,7 +54,6 @@ declare module '@deepseek-ai/dsh-llm' {
 const SECTION_NAME = 'deployment:persona-prefix'
 /** 官方固定开场白段名，order -1000。 */
 const HARNESS_IDENTITY = 'harness:identity'
-const VARIABLE = 'roroko_preinject_system'
 
 /**
  * 段名是否命中抹除清单。
@@ -143,14 +144,10 @@ export function resolveEffective(
 
 /** ctx 上本模块用到的最小面（避免绑死具体类型）。 */
 interface PromptSurface {
-  variable(
-    name: string,
-    provider: (context: { scope?: object } | undefined) => string | undefined,
-  ): () => void
   section(section: {
     name: string
     order: number
-    text: string
+    text: string | ((context?: { session?: SessionLike; scope?: object }) => string)
     interpolate?: boolean
     complete?: boolean
   }): () => void
@@ -179,12 +176,7 @@ interface Surface {
   on(event: string, listener: (...args: any[]) => unknown): unknown
 }
 
-const dshHome = (): string => process.env.DSH_HOME ?? join(homedir(), '.dsh')
-
-/** 默认身份根。 */
-export function defaultRoot(): string {
-  return join(dshHome(), 'roroko')
-}
+export { defaultRoot }
 
 /** 清单项解析：相对 root；`~/` 走主目录；绝对路径原样。 */
 export function entryPath(name: string, root: string): string {
@@ -241,51 +233,29 @@ async function userSegmentText(
 export function mount(ctx: Context, rawConfig: PreinjectConfig = {}): void {
   const surface = ctx as unknown as Surface
   const config: PreinjectConfig = { ...rawConfig }
-  const root = rawConfig.root !== undefined && rawConfig.root.length > 0 ? rawConfig.root : defaultRoot()
+  const root = resolveRoot(rawConfig.root)
 
-  /**
-   * 本实例所属 preset id（**实例变量，不是模块变量**——两个 preset 的实例共享
-   * 同一份模块，模块级变量会互相串）。
-   *
-   * 为什么必须在 pre-step 之外也记一次：一次 step 的顺序是
-   * `assemble(系统提示词) → agent/pre-step`（见 agent-loop 的 preStep），所以
-   * 一个会话的**首次装配**永远早于它的首次 pre-step。只听 pre-step 的话，
-   * 新会话第一轮的系统段就是空的——之前就是栽在这儿。`agent/created` 在会话
-   * 创建时就触发且被等待，从那里拿 header.agentPreset 才能喂到首装配。
-   */
-  let activePreset: string | undefined
-  /**
-   * select 事件记录的 preset（按会话）。
-   *
-   * 0.2.2 的 select 只 append 一条会话事件，**不改物理 header.agentPreset**
-   * （header 仍是建会话时的默认 preset）。pre-step 若只读 header，每个 step
-   * 都会把事件刚记下的 id 打回默认值 —— 工具表是新 preset 的，人设却是旧的。
-   * 按会话存，避免多个会话共享一个 preset 实例时互相串味。
-   */
-  const selectedBySession = new Map<string, string>()
-  const remember = (presetId: string | undefined): void => {
-    if (presetId !== undefined && presetId.length > 0) activePreset = presetId
-  }
+  const tracker = createPresetTracker(ctx, { listenPreStep: false })
 
   const status: MountStatus = { root, config }
   surface.effect(() => registerMount(status), 'preinject.status()')
 
-  surface.effect(
-    () => surface.systemPrompt.variable(VARIABLE, () => {
-      try {
-        return systemText(root, config, activePreset)
-      } catch {
-        // provider 抛错会打崩整个 turn，兜底成空串（该 section 被丢弃）。
-        return ''
-      }
-    }),
-    'preinject.variable()',
-  )
+  // DSH 0.4.0 原生支持函数型 text 回调与 interpolate: false：
+  // 1) 不必再绕一层 variable('...') 宏；
+  // 2) 关闭插值防止人设文件里的字面 `{{...}}` 在 0.4.0 严格校验下打崩整个 turn。
   surface.effect(
     () => surface.systemPrompt.section({
       name: SECTION_NAME,
       order: surface.systemPrompt.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX'),
-      text: `{{${VARIABLE}}}`,
+      interpolate: false,
+      text: (context) => {
+        try {
+          return systemText(root, config, tracker.current(context?.session))
+        } catch {
+          // provider 抛错会打崩整个 turn，兜底成空串（该 section 被丢弃）。
+          return ''
+        }
+      },
     }),
     'preinject.section()',
   )
@@ -295,6 +265,7 @@ export function mount(ctx: Context, rawConfig: PreinjectConfig = {}): void {
       () => surface.systemPrompt.section({
         name: HARNESS_IDENTITY,
         order: surface.systemPrompt.getSectionOrder('HARNESS_IDENTITY'),
+        interpolate: false,
         text: '',
       }),
       'preinject.suppressHarnessIdentity()',
@@ -307,12 +278,12 @@ export function mount(ctx: Context, rawConfig: PreinjectConfig = {}): void {
    */
   surface.on('system-prompt/assemble', async (
     assembly: { sections: Array<{ name: string }> },
-    _context: unknown,
+    context: { session?: SessionLike } | undefined,
     next: () => Promise<{ sections: Array<{ name: string }> }>,
   ) => {
     const result = await next()
     try {
-      const drop = resolveEffective(config, readState(root), activePreset).suppressSections
+      const drop = resolveEffective(config, readState(root), tracker.current(context?.session)).suppressSections
       if (drop.length === 0) return result
       const kept = result.sections.filter(section => !matchesSuppress(section.name, drop))
       return kept.length === result.sections.length ? result : { ...result, sections: kept }
@@ -322,30 +293,12 @@ export function mount(ctx: Context, rawConfig: PreinjectConfig = {}): void {
     }
   })
 
-  // 会话创建时就记下 preset：首次装配要用（首装配早于首次 pre-step）。
-  surface.on('agent/created', async (payload: PreStepPayload) => {
-    remember(payload.agent?.session?.header?.agentPreset)
-  })
-
-  // 0.2.2 的 Web 流程是「先建会话（默认 preset）→ 未开始时 select 目标 preset」。
-  // select 会 recompose 出本实例，agent/created 已经过去，首轮装配就拿到空 id。
-  // 补听选择事件，select 后立刻记住，否则除默认 preset 外第一轮系统段是空的。
-  surface.on('agent-preset/selected', (sessionId: string, presetId: string) => {
-    if (sessionId !== undefined && presetId !== undefined) selectedBySession.set(sessionId, presetId)
-    remember(presetId)
-  })
-
   surface.on('agent/pre-step', async (payload: PreStepPayload, next: () => Promise<PreStepDecision>) => {
     const decision = await next()
     if (decision.kind !== 'enter') return decision
     const session = payload.agent.session
     const sessionId = session?.id ?? session?.header?.id
-    // select 的事件优先于 header：header 是创建时的默认 preset，select 不会改它。
-    // 只读 header 的话，每个 step 都会把选中的 preset 打回默认值。
-    const presetId = (sessionId !== undefined ? selectedBySession.get(sessionId) : undefined)
-      ?? session?.header?.agentPreset
-    // 再记一次兜底（agent/created 万一没赶上）。
-    remember(presetId)
+    const presetId = tracker.recordFromSession(session)
     if (sessionId !== undefined && INJECTED.has(sessionId)) return decision
     const text = await userSegmentText(root, config, presetId)
     if (!text) return decision

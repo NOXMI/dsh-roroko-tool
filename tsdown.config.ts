@@ -7,7 +7,7 @@ import { defineConfig } from 'tsdown'
 const ID = '@roroko-tool/dsh-roroko-tool'
 
 /** 模块表里由页面提供的运行时依赖，一律不打包。 */
-const CLIENT_EXTERNALS = ['react', 'react/jsx-runtime', 'react-dom']
+const CLIENT_EXTERNALS = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client']
 
 export default defineConfig([
   {
@@ -15,7 +15,7 @@ export default defineConfig([
     outDir: 'lib',
     format: 'esm',
     platform: 'node',
-    target: 'node22',
+    target: 'node24',
     dts: true,
     sourcemap: false,
     clean: true,

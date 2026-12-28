@@ -20,12 +20,13 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import type {} from '@deepseek-ai/dsh-llm/types'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 
 /** 任务书消息的来源签名。 */
 export const moduleName = 'roroko-memory-dream'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'roroko-memory-dream': { kind: 'roroko-memory-dream' }
   }
@@ -53,7 +54,6 @@ export interface DreamSessionsLike {
 /** preset 注册表的最小面(真实值:`ctx.get('agentPresets')`)。 */
 export interface DreamPresetsLike {
   resolve(id?: string): Promise<{ id: string }>
-  standingKeyFor?(id: string): Promise<unknown>
   mount(agentCtx: Context, id?: string): Promise<unknown>
 }
 
@@ -97,8 +97,6 @@ export async function runDreamSession(
   const preset = runtime.presets === undefined
     ? undefined
     : await runtime.presets.resolve(presetId.length > 0 ? presetId : undefined)
-  // 预热:把 preset 的组合实例先立起来(mount 时才不会现读名册撞上并发改文件)
-  if (preset !== undefined) await runtime.presets?.standingKeyFor?.(preset.id)
 
   const stamp = bookmark.replace(/[^0-9]/g, '').slice(0, 14)
   const sessionId = `${SESSION_PREFIX}-${stamp}-${Math.random().toString(36).slice(2, 8)}` as unknown as SessionId

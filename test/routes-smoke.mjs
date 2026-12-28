@@ -24,7 +24,7 @@ const check = (ok, message) => {
 }
 
 const routes = new Map()
-const variables = new Map()
+const sections = new Map()
 let registryCalls = 0
 const registry = {
   list: async () => {
@@ -51,11 +51,10 @@ const fake = {
   },
   agentPresets: registry,
   systemPrompt: {
-    variable: (name, provider) => {
-      variables.set(name, provider)
+    section: (section) => {
+      sections.set(section.name, section)
       return () => {}
     },
-    section: () => () => {},
     getSectionOrder: () => 0,
   },
   effect: (callback) => {
@@ -115,7 +114,11 @@ const saved = await call('/roroko-tool/config', 'POST', {
 check(saved.body.ok === true, 'POST config 写公共桶成功')
 check(saved.body.state.presets.common.systemFiles.length === 2, '回执带回落盘后的桶')
 
-const read = variables.get('roroko_preinject_system')?.()
+const readSystem = () => {
+  const text = sections.get('deployment:persona-prefix')?.text
+  return typeof text === 'function' ? text() : text
+}
+const read = readSystem()
 check(read.includes('ROUTE-IDENTITY') === true, '保存后 provider 立刻读到公共桶内容')
 check(read.includes('NOPE') === false, '缺失文件不出现在正文里')
 
@@ -149,7 +152,7 @@ check((await call('/roroko-tool/config', 'POST')).status === 400, '空请求体�
 await call('/roroko-tool/config', 'POST', { preset: 'common', systemFiles: ['IDENTITY.md'] })
 const cleared = await call('/roroko-tool/config', 'POST', { preset: 'common', reset: true })
 check(cleared.body.ok === true && cleared.body.state.presets.common === undefined, 'reset 删掉整桶')
-check(variables.get('roroko_preinject_system')?.() === '', '桶删掉后系统层不再注入')
+check(readSystem() === '', '桶删掉后系统层不再注入')
 
 // ── 不再有跳闸记录：状态里不该出现 injected 字段/路由 ──
 const finalState = await call('/roroko-tool/state', 'GET')

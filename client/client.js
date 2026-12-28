@@ -190,23 +190,10 @@ window.__ModuleLoader__.load({
 			return request("/roroko-tool/dream", { method: "POST" });
 		}
 		//#endregion
-		//#region src/client/index.tsx
+		//#region src/client/shared.tsx
 		/**
-		* 洛洛可设置页（浏览器半侧）。
-		*
-		* 版式照 0.1.6 那套：灰色说明行 + 浅底面板 + 逐行可增删的文件清单 +
-		* 底部保存按钮与内联的已保存/失败提示。
-		*
-		* 内容换成新版的分桶结构：公共默认一张卡（默认展开），注册表里每个 preset
-		* 一张折叠卡。每组参数一个「覆盖」勾选框——不勾就一个字段都不发，跟随继承；
-		* 勾了整组落盘，空清单就是显式清空。两组都不覆盖时保存 = 把桶删掉。
-		*
-		* 数据走宿主自己的 HTTP 路由（见 api.ts），不碰 Remote/configForms。
+		* 设置页公共样式、通用保存状态机与基础 UI 元件。
 		*/
-		/** 文案命名空间。 */
-		const NS = "rorokoTool";
-		/** 需要的客户端服务。 */
-		const inject = ["slots", "locale"];
 		/** 左栏一级图标。 */
 		function RorokoIcon({ size = 18, active = false }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
@@ -231,7 +218,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/** 通用行内按钮样式。 */
 		const buttonStyle = {
 			background: "none",
 			border: "1px solid var(--dsw-text-secondary, #888)",
@@ -265,14 +251,12 @@ window.__ModuleLoader__.load({
 			marginBottom: 4,
 			marginTop: 8
 		};
-		/** 卡片外壳。 */
 		const cardStyle = {
 			border: "1px solid var(--dsw-text-secondary, #444)",
 			borderRadius: 6,
 			margin: "8px 0",
 			padding: "8px 10px"
 		};
-		/** 卡片标题按钮（整行可点、左对齐）。 */
 		const cardHeadStyle = {
 			alignItems: "center",
 			background: "none",
@@ -287,7 +271,6 @@ window.__ModuleLoader__.load({
 			textAlign: "left",
 			width: "100%"
 		};
-		/** 卡片状态徽标。 */
 		const badgeStyle = {
 			border: "1px solid var(--dsw-text-secondary, #666)",
 			borderRadius: 4,
@@ -295,7 +278,6 @@ window.__ModuleLoader__.load({
 			fontSize: "0.78em",
 			padding: "1px 6px"
 		};
-		/** 作用域 chips 那一行：横向滚动，越多越滚，绝不换行把面板撑高。 */
 		const chipsRowStyle = {
 			display: "flex",
 			gap: 6,
@@ -304,7 +286,6 @@ window.__ModuleLoader__.load({
 			paddingBottom: 2,
 			scrollbarWidth: "none"
 		};
-		/** 未选中的作用域 chip。 */
 		const chipStyle = {
 			...buttonStyle,
 			alignItems: "center",
@@ -315,7 +296,6 @@ window.__ModuleLoader__.load({
 			padding: "3px 9px",
 			whiteSpace: "nowrap"
 		};
-		/** 当前作用域 chip：实底 + 主色描边。 */
 		const chipActiveStyle = {
 			...chipStyle,
 			background: "var(--dsw-surface-secondary, rgba(128,128,128,.16))",
@@ -323,7 +303,6 @@ window.__ModuleLoader__.load({
 			color: "var(--dsw-text-primary, #eee)",
 			fontWeight: 600
 		};
-		/** 「覆盖这一组」复选框所在行。 */
 		const coverLabelStyle = {
 			alignItems: "center",
 			cursor: "pointer",
@@ -332,7 +311,36 @@ window.__ModuleLoader__.load({
 			gap: 6,
 			marginTop: 8
 		};
-		/** 区块外壳：参数面板共用背景/圆角/内边距。 */
+		/** 三个模块面板共用的异步保存/重置状态机。 */
+		function useSaveAction(t, onSaved) {
+			const [saved, setSaved] = (0, react.useState)(false);
+			const [saving, setSaving] = (0, react.useState)(false);
+			const [saveError, setSaveError] = (0, react.useState)(null);
+			const run = (patch) => {
+				setSaved(false);
+				setSaveError(null);
+				setSaving(true);
+				saveConfig(patch).then(async (ack) => {
+					if (!ack.ok) throw new Error(ack.reason ?? t("saveFailed"));
+					setSaved(true);
+					await onSaved();
+				}).catch((cause) => {
+					setSaveError(cause instanceof Error ? cause.message : String(cause));
+				}).finally(() => {
+					setSaving(false);
+				});
+			};
+			return {
+				saving,
+				saved,
+				saveError,
+				markDirty: () => {
+					setSaved(false);
+				},
+				run
+			};
+		}
+		/** 参数面板共用外壳。 */
 		function PanelShell(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 				style: {
@@ -344,12 +352,54 @@ window.__ModuleLoader__.load({
 				children: props.children
 			});
 		}
-		/**
-		* 一节可折叠的外壳：标题 + 一串徽标 + 右侧「收起 / 展开」。
-		*
-		* 作用域不再各占一张卡（那是 0.1.6 的形态，preset 一多就纵向爆炸）：
-		* 顶部 chips 选作用域，这里只按模块分节，三节就是全部。
-		*/
+		/** 底部保存 / 重置按钮条 + 状态反馈。 */
+		function ActionBar(props) {
+			const { t, saving, saved, saveError, onSave, onReset } = props;
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				style: {
+					alignItems: "center",
+					display: "flex",
+					flexWrap: "wrap",
+					gap: 8,
+					marginTop: 10
+				},
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+						type: "button",
+						disabled: saving,
+						style: buttonStyle,
+						onClick: onSave,
+						children: saving ? t("saving") : t("save")
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+						type: "button",
+						disabled: saving,
+						style: buttonStyle,
+						onClick: onReset,
+						children: t("resetScope")
+					}),
+					saved ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						style: {
+							color: "var(--dsw-text-success, #46a758)",
+							fontSize: "0.8em"
+						},
+						children: t("saved")
+					}) : null,
+					saveError === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+						style: {
+							color: "var(--dsw-text-danger, #e5484d)",
+							fontSize: "0.8em"
+						},
+						children: [
+							t("saveFailed"),
+							": ",
+							saveError
+						]
+					})
+				]
+			});
+		}
+		/** 可折叠模块分节外壳。 */
 		function Section(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				style: cardStyle,
@@ -458,12 +508,16 @@ window.__ModuleLoader__.load({
 				})] }, info.path))
 			});
 		}
+		//#endregion
+		//#region src/client/panels/PreinjectPanel.tsx
+		/**
+		* 上下文注入（preinject）面板：系统层清单、用户层清单与系统段屏蔽清单。
+		*/
 		/** 清单落盘前清洗：去首尾空白、去空行、去重。 */
 		function cleanList(list) {
 			return list.map((item) => item.trim()).filter((item) => item.length > 0).filter((item, index, self) => self.indexOf(item) === index);
 		}
-		/** 一张卡的内容：三组参数 + 保存 / 重置。 */
-		function ScopePanel(props) {
+		function PreinjectPanel(props) {
 			const { t, scope, bucket, effective, files, onSaved } = props;
 			const [coverSystem, setCoverSystem] = (0, react.useState)(() => bucket?.systemFiles !== void 0);
 			const [coverUser, setCoverUser] = (0, react.useState)(() => bucket?.userFiles !== void 0);
@@ -471,45 +525,15 @@ window.__ModuleLoader__.load({
 			const [systemFiles, setSystemFiles] = (0, react.useState)(() => [...bucket?.systemFiles ?? effective?.systemFiles ?? []]);
 			const [userFiles, setUserFiles] = (0, react.useState)(() => [...bucket?.userFiles ?? effective?.userFiles ?? []]);
 			const [suppressSections, setSuppressSections] = (0, react.useState)(() => [...bucket?.suppressSections ?? effective?.suppressSections ?? []]);
-			const [saved, setSaved] = (0, react.useState)(false);
-			const [saving, setSaving] = (0, react.useState)(false);
-			const [saveError, setSaveError] = (0, react.useState)(null);
+			const { saving, saved, saveError, markDirty, run } = useSaveAction(t, onSaved);
 			const save = () => {
-				setSaved(false);
-				setSaveError(null);
-				setSaving(true);
-				const patch = { preset: scope };
-				patch.systemFiles = coverSystem ? cleanList(systemFiles) : null;
-				patch.userFiles = coverUser ? cleanList(userFiles) : null;
-				patch.suppressSections = coverSuppress ? cleanList(suppressSections) : null;
-				saveConfig(patch).then(async (ack) => {
-					if (!ack.ok) throw new Error(ack.reason ?? t("saveFailed"));
-					setSaved(true);
-					await onSaved();
-				}).catch((cause) => {
-					setSaveError(cause instanceof Error ? cause.message : String(cause));
-				}).finally(() => {
-					setSaving(false);
-				});
-			};
-			const resetScope = () => {
-				setSaved(false);
-				setSaveError(null);
-				setSaving(true);
-				saveConfig({
+				run({
 					preset: scope,
-					reset: true
-				}).then(async (ack) => {
-					if (!ack.ok) throw new Error(ack.reason ?? t("saveFailed"));
-					setSaved(true);
-					await onSaved();
-				}).catch((cause) => {
-					setSaveError(cause instanceof Error ? cause.message : String(cause));
-				}).finally(() => {
-					setSaving(false);
+					systemFiles: coverSystem ? cleanList(systemFiles) : null,
+					userFiles: coverUser ? cleanList(userFiles) : null,
+					suppressSections: coverSuppress ? cleanList(suppressSections) : null
 				});
 			};
-			const busy = saving;
 			const followSystem = effective?.systemFiles.join(" / ") ?? "";
 			const followUser = effective?.userFiles.join(" / ") ?? "";
 			const followSuppress = effective?.suppressSections.join(" / ") ?? "";
@@ -519,22 +543,22 @@ window.__ModuleLoader__.load({
 					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 						type: "checkbox",
 						checked: coverSystem,
-						disabled: busy,
+						disabled: saving,
 						onChange: () => {
 							setCoverSystem((value) => !value);
-							setSaved(false);
+							markDirty();
 						}
 					}), t("coverSystem")]
 				}),
 				coverSystem ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(FileListEditor, {
 					files: systemFiles,
-					busy,
+					busy: saving,
 					placeholder: t("filesHint"),
 					addLabel: t("addFile"),
 					deleteLabel: t("deleteRow"),
 					onChange: (next) => {
 						setSystemFiles(next);
-						setSaved(false);
+						markDirty();
 					}
 				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FileStatus, {
 					infos: files?.system,
@@ -552,22 +576,22 @@ window.__ModuleLoader__.load({
 					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 						type: "checkbox",
 						checked: coverUser,
-						disabled: busy,
+						disabled: saving,
 						onChange: () => {
 							setCoverUser((value) => !value);
-							setSaved(false);
+							markDirty();
 						}
 					}), t("coverUser")]
 				}),
 				coverUser ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(FileListEditor, {
 					files: userFiles,
-					busy,
+					busy: saving,
 					placeholder: t("filesHint"),
 					addLabel: t("addFile"),
 					deleteLabel: t("deleteRow"),
 					onChange: (next) => {
 						setUserFiles(next);
-						setSaved(false);
+						markDirty();
 					}
 				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FileStatus, {
 					infos: files?.user,
@@ -585,22 +609,22 @@ window.__ModuleLoader__.load({
 					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 						type: "checkbox",
 						checked: coverSuppress,
-						disabled: busy,
+						disabled: saving,
 						onChange: () => {
 							setCoverSuppress((value) => !value);
-							setSaved(false);
+							markDirty();
 						}
 					}), t("coverSuppress")]
 				}),
 				coverSuppress ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", { children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FileListEditor, {
 					files: suppressSections,
-					busy,
+					busy: saving,
 					placeholder: t("suppressHint"),
 					addLabel: t("addFile"),
 					deleteLabel: t("deleteRow"),
 					onChange: (next) => {
 						setSuppressSections(next);
-						setSaved(false);
+						markDirty();
 					}
 				}) }) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: hintStyle,
@@ -610,52 +634,26 @@ window.__ModuleLoader__.load({
 						followSuppress.length > 0 ? followSuppress : t("emptyFiles")
 					]
 				}),
-				/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-					style: {
-						alignItems: "center",
-						display: "flex",
-						flexWrap: "wrap",
-						gap: 8,
-						marginTop: 10
-					},
-					children: [
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-							type: "button",
-							disabled: busy,
-							style: buttonStyle,
-							onClick: save,
-							children: saving ? t("saving") : t("save")
-						}),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-							type: "button",
-							disabled: busy,
-							style: buttonStyle,
-							onClick: resetScope,
-							children: t("resetScope")
-						}),
-						saved ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							style: {
-								color: "var(--dsw-text-success, #46a758)",
-								fontSize: "0.8em"
-							},
-							children: t("saved")
-						}) : null,
-						saveError === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-							style: {
-								color: "var(--dsw-text-danger, #e5484d)",
-								fontSize: "0.8em"
-							},
-							children: [
-								t("saveFailed"),
-								": ",
-								saveError
-							]
-						})
-					]
+				/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionBar, {
+					t,
+					saving,
+					saved,
+					saveError,
+					onSave: save,
+					onReset: () => {
+						run({
+							preset: scope,
+							reset: true
+						});
+					}
 				})
 			] });
 		}
-		/** 一组自动注入开关：两个布尔 + 两个数字。 */
+		//#endregion
+		//#region src/client/panels/DatasPanel.tsx
+		/**
+		* 素材库（datas）面板：总开关、库路径与 state 短条自动注入节奏。
+		*/
 		function AutoinjectEditor(props) {
 			const { value, busy, t, onChange } = props;
 			const num = (key) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
@@ -719,7 +717,6 @@ window.__ModuleLoader__.load({
 				})
 			] });
 		}
-		/** 素材库参数：库路径 + 自动注入节奏。 */
 		function DatasPanel(props) {
 			const { t, scope, bucket, effective, defaults, onSaved } = props;
 			const follow = effective ?? defaults;
@@ -728,23 +725,7 @@ window.__ModuleLoader__.load({
 			const [coverAuto, setCoverAuto] = (0, react.useState)(() => bucket?.autoinject !== void 0);
 			const [dbPath, setDbPath] = (0, react.useState)(() => bucket?.dbPath ?? follow.dbPath);
 			const [auto, setAuto] = (0, react.useState)(() => ({ ...follow.autoinject }));
-			const [saved, setSaved] = (0, react.useState)(false);
-			const [saving, setSaving] = (0, react.useState)(false);
-			const [saveError, setSaveError] = (0, react.useState)(null);
-			const run = (patch) => {
-				setSaved(false);
-				setSaveError(null);
-				setSaving(true);
-				saveConfig(patch).then(async (ack) => {
-					if (!ack.ok) throw new Error(ack.reason ?? t("saveFailed"));
-					setSaved(true);
-					await onSaved();
-				}).catch((cause) => {
-					setSaveError(cause instanceof Error ? cause.message : String(cause));
-				}).finally(() => {
-					setSaving(false);
-				});
-			};
+			const { saving, saved, saveError, markDirty, run } = useSaveAction(t, onSaved);
 			const save = () => {
 				run({
 					preset: scope,
@@ -754,7 +735,6 @@ window.__ModuleLoader__.load({
 					autoinject: coverAuto ? auto : null
 				});
 			};
-			const busy = saving;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(PanelShell, { children: [
 				/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("label", {
 					style: {
@@ -764,10 +744,10 @@ window.__ModuleLoader__.load({
 					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 						type: "checkbox",
 						checked: enabled,
-						disabled: busy,
+						disabled: saving,
 						onChange: () => {
 							setEnabled((value) => !value);
-							setSaved(false);
+							markDirty();
 						}
 					}), t("datasEnabled")]
 				}),
@@ -786,22 +766,22 @@ window.__ModuleLoader__.load({
 					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 						type: "checkbox",
 						checked: coverPath,
-						disabled: busy || !enabled,
+						disabled: saving || !enabled,
 						onChange: () => {
 							setCoverPath((value) => !value);
-							setSaved(false);
+							markDirty();
 						}
 					}), t("coverDbPath")]
 				}),
 				coverPath ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", { children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 					type: "text",
 					value: dbPath,
-					disabled: busy || !enabled,
+					disabled: saving || !enabled,
 					placeholder: t("dbPathHint"),
 					style: inputStyle,
 					onChange: (event) => {
 						setDbPath(event.target.value);
-						setSaved(false);
+						markDirty();
 					}
 				}) }) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: hintStyle,
@@ -819,20 +799,20 @@ window.__ModuleLoader__.load({
 					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 						type: "checkbox",
 						checked: coverAuto,
-						disabled: busy || !enabled,
+						disabled: saving || !enabled,
 						onChange: () => {
 							setCoverAuto((value) => !value);
-							setSaved(false);
+							markDirty();
 						}
 					}), t("coverAutoinject")]
 				}),
 				coverAuto ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(AutoinjectEditor, {
 					value: auto,
-					busy: busy || !enabled,
+					busy: saving || !enabled,
 					t,
 					onChange: (next) => {
 						setAuto(next);
-						setSaved(false);
+						markDirty();
 					}
 				}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: hintStyle,
@@ -848,61 +828,26 @@ window.__ModuleLoader__.load({
 						follow.autoinject.minGap
 					]
 				}),
-				/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-					style: {
-						alignItems: "center",
-						display: "flex",
-						flexWrap: "wrap",
-						gap: 8,
-						marginTop: 10
-					},
-					children: [
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-							type: "button",
-							disabled: busy,
-							style: buttonStyle,
-							onClick: save,
-							children: saving ? t("saving") : t("save")
-						}),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-							type: "button",
-							disabled: busy,
-							style: buttonStyle,
-							onClick: () => {
-								run({
-									preset: scope,
-									section: "datas",
-									reset: true
-								});
-							},
-							children: t("resetScope")
-						}),
-						saved ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							style: {
-								color: "var(--dsw-text-success, #46a758)",
-								fontSize: "0.8em"
-							},
-							children: t("saved")
-						}) : null,
-						saveError === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-							style: {
-								color: "var(--dsw-text-danger, #e5484d)",
-								fontSize: "0.8em"
-							},
-							children: [
-								t("saveFailed"),
-								": ",
-								saveError
-							]
-						})
-					]
+				/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionBar, {
+					t,
+					saving,
+					saved,
+					saveError,
+					onSave: save,
+					onReset: () => {
+						run({
+							preset: scope,
+							section: "datas",
+							reset: true
+						});
+					}
 				})
 			] });
 		}
+		//#endregion
+		//#region src/client/panels/MemoryPanel.tsx
 		/**
-		* 记忆参数：库路径 + owner 桶 + dream 定时反思。
-		* @param props - 页签所有者传入的属性。
-		* @returns 面板元素。
+		* 记忆（memory）面板：总开关、库路径、owner 桶、dream 定时反思与手动触发。
 		*/
 		function MemoryPanel(props) {
 			const { t, scope, bucket, effective, defaults, dream, onSaved } = props;
@@ -914,25 +859,9 @@ window.__ModuleLoader__.load({
 			const [dbPath, setDbPath] = (0, react.useState)(() => bucket?.dbPath ?? follow.dbPath);
 			const [owner, setOwner] = (0, react.useState)(() => bucket?.owner ?? follow.owner);
 			const [cfg, setCfg] = (0, react.useState)(() => ({ ...follow.dream }));
-			const [saved, setSaved] = (0, react.useState)(false);
-			const [saving, setSaving] = (0, react.useState)(false);
-			const [saveError, setSaveError] = (0, react.useState)(null);
 			const [dreamBusy, setDreamBusy] = (0, react.useState)(false);
 			const [dreamNote, setDreamNote] = (0, react.useState)(null);
-			const run = (patch) => {
-				setSaved(false);
-				setSaveError(null);
-				setSaving(true);
-				saveConfig(patch).then(async (ack) => {
-					if (!ack.ok) throw new Error(ack.reason ?? t("saveFailed"));
-					setSaved(true);
-					await onSaved();
-				}).catch((cause) => {
-					setSaveError(cause instanceof Error ? cause.message : String(cause));
-				}).finally(() => {
-					setSaving(false);
-				});
-			};
+			const { saving, saved, saveError, markDirty, run } = useSaveAction(t, onSaved);
 			const save = () => {
 				run({
 					preset: scope,
@@ -956,12 +885,11 @@ window.__ModuleLoader__.load({
 					setDreamBusy(false);
 				});
 			};
-			const busy = saving;
 			const hours = () => Math.round(cfg.intervalMs / 36e5 * 10) / 10;
 			const text = (key, placeholder) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 				type: "text",
 				value: cfg[key],
-				disabled: busy || !enabled,
+				disabled: saving || !enabled,
 				placeholder,
 				style: {
 					...inputStyle,
@@ -972,7 +900,7 @@ window.__ModuleLoader__.load({
 						...cfg,
 						[key]: event.target.value
 					});
-					setSaved(false);
+					markDirty();
 				}
 			});
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(PanelShell, { children: [
@@ -984,10 +912,10 @@ window.__ModuleLoader__.load({
 					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 						type: "checkbox",
 						checked: enabled,
-						disabled: busy,
+						disabled: saving,
 						onChange: () => {
 							setEnabled((value) => !value);
-							setSaved(false);
+							markDirty();
 						}
 					}), t("memoryEnabled")]
 				}),
@@ -1006,22 +934,22 @@ window.__ModuleLoader__.load({
 					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 						type: "checkbox",
 						checked: coverPath,
-						disabled: busy || !enabled,
+						disabled: saving || !enabled,
 						onChange: () => {
 							setCoverPath((value) => !value);
-							setSaved(false);
+							markDirty();
 						}
 					}), t("coverDbPath")]
 				}),
 				coverPath ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", { children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 					type: "text",
 					value: dbPath,
-					disabled: busy || !enabled,
+					disabled: saving || !enabled,
 					placeholder: t("dbPathHint"),
 					style: inputStyle,
 					onChange: (event) => {
 						setDbPath(event.target.value);
-						setSaved(false);
+						markDirty();
 					}
 				}) }) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: hintStyle,
@@ -1039,17 +967,17 @@ window.__ModuleLoader__.load({
 					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 						type: "checkbox",
 						checked: coverOwner,
-						disabled: busy || !enabled,
+						disabled: saving || !enabled,
 						onChange: () => {
 							setCoverOwner((value) => !value);
-							setSaved(false);
+							markDirty();
 						}
 					}), t("coverOwner")]
 				}),
 				coverOwner ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", { children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 					type: "text",
 					value: owner,
-					disabled: busy || !enabled,
+					disabled: saving || !enabled,
 					placeholder: t("ownerHint"),
 					style: {
 						...inputStyle,
@@ -1057,7 +985,7 @@ window.__ModuleLoader__.load({
 					},
 					onChange: (event) => {
 						setOwner(event.target.value);
-						setSaved(false);
+						markDirty();
 					}
 				}) }) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: hintStyle,
@@ -1075,10 +1003,10 @@ window.__ModuleLoader__.load({
 					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 						type: "checkbox",
 						checked: coverDream,
-						disabled: busy || !enabled,
+						disabled: saving || !enabled,
 						onChange: () => {
 							setCoverDream((value) => !value);
-							setSaved(false);
+							markDirty();
 						}
 					}), t("coverDream")]
 				}),
@@ -1088,13 +1016,13 @@ window.__ModuleLoader__.load({
 						children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("label", { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 							type: "checkbox",
 							checked: cfg.enabled,
-							disabled: busy || !enabled,
+							disabled: saving || !enabled,
 							onChange: () => {
 								setCfg({
 									...cfg,
 									enabled: !cfg.enabled
 								});
-								setSaved(false);
+								markDirty();
 							}
 						}), t("dreamEnabled")] })
 					}),
@@ -1108,7 +1036,7 @@ window.__ModuleLoader__.load({
 								max: 24,
 								step: .5,
 								value: hours(),
-								disabled: busy || !enabled,
+								disabled: saving || !enabled,
 								style: {
 									...inputStyle,
 									width: 90
@@ -1119,7 +1047,7 @@ window.__ModuleLoader__.load({
 										...cfg,
 										intervalMs: Number.isFinite(next) ? Math.round(next * 36e5) : cfg.intervalMs
 									});
-									setSaved(false);
+									markDirty();
 								}
 							}),
 							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: t("dreamBatch") }),
@@ -1128,7 +1056,7 @@ window.__ModuleLoader__.load({
 								min: 1,
 								max: 50,
 								value: cfg.batch,
-								disabled: busy || !enabled,
+								disabled: saving || !enabled,
 								style: {
 									...inputStyle,
 									width: 90
@@ -1139,7 +1067,7 @@ window.__ModuleLoader__.load({
 										...cfg,
 										batch: Number.isFinite(next) ? Math.trunc(next) : cfg.batch
 									});
-									setSaved(false);
+									markDirty();
 								}
 							})
 						]
@@ -1177,54 +1105,19 @@ window.__ModuleLoader__.load({
 						follow.dream.provider.length > 0 ? ` · ${follow.dream.provider}/${follow.dream.model}` : ""
 					]
 				}),
-				/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-					style: {
-						alignItems: "center",
-						display: "flex",
-						flexWrap: "wrap",
-						gap: 8,
-						marginTop: 10
-					},
-					children: [
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-							type: "button",
-							disabled: busy,
-							style: buttonStyle,
-							onClick: save,
-							children: saving ? t("saving") : t("save")
-						}),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-							type: "button",
-							disabled: busy,
-							style: buttonStyle,
-							onClick: () => {
-								run({
-									preset: scope,
-									section: "memory",
-									reset: true
-								});
-							},
-							children: t("resetScope")
-						}),
-						saved ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							style: {
-								color: "var(--dsw-text-success, #46a758)",
-								fontSize: "0.8em"
-							},
-							children: t("saved")
-						}) : null,
-						saveError === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-							style: {
-								color: "var(--dsw-text-danger, #e5484d)",
-								fontSize: "0.8em"
-							},
-							children: [
-								t("saveFailed"),
-								": ",
-								saveError
-							]
-						})
-					]
+				/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionBar, {
+					t,
+					saving,
+					saved,
+					saveError,
+					onSave: save,
+					onReset: () => {
+						run({
+							preset: scope,
+							section: "memory",
+							reset: true
+						});
+					}
 				}),
 				/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: {
@@ -1236,7 +1129,7 @@ window.__ModuleLoader__.load({
 					},
 					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 						type: "button",
-						disabled: busy || dreamBusy,
+						disabled: saving || dreamBusy,
 						style: buttonStyle,
 						onClick: reflectNow,
 						children: dreamBusy ? t("dreamRunning") : t("dreamNow")
@@ -1252,20 +1145,57 @@ window.__ModuleLoader__.load({
 				})
 			] });
 		}
+		//#endregion
+		//#region src/client/index.tsx
 		/**
-		* 设置页主体。
-		* @param props - 页签所有者传入的属性。
-		* @returns 设置页元素。
-		*/ function RorokoSettingsPage(props) {
+		* 洛洛可设置页（浏览器半侧入口）。
+		*
+		* 顶部 chips 选作用域（公共默认 + 各已挂载本插件的 preset），下方按模块分三节：
+		*   - 上下文注入（PreinjectPanel）
+		*   - 素材库（DatasPanel）
+		*   - 记忆与定时反思（MemoryPanel）
+		*
+		* 数据走宿主自己的 HTTP 路由（见 api.ts），不碰 Remote/configForms。
+		*/
+		/** 文案命名空间。 */
+		const NS = "rorokoTool";
+		/** 需要的客户端服务。 */
+		const inject = ["slots", "locale"];
+		const DEFAULT_DATAS = {
+			enabled: false,
+			dbPath: "",
+			autoinject: {
+				rounds: true,
+				every: 8,
+				afterTool: true,
+				minGap: 4
+			}
+		};
+		const DEFAULT_MEMORY = {
+			enabled: false,
+			dbPath: "",
+			owner: "dev",
+			dream: {
+				enabled: true,
+				intervalMs: 144e5,
+				batch: 20,
+				provider: "",
+				model: "",
+				preset: "",
+				cwd: ""
+			}
+		};
+		const EMPTY_DREAM = {
+			running: false,
+			started: false,
+			config: null,
+			last: null
+		};
+		/** 设置页主体。 */
+		function RorokoSettingsPage(props) {
 			const { t } = props;
 			const [state, setState] = (0, react.useState)(null);
 			const [error, setError] = (0, react.useState)(null);
-			/**
-			* ⚠️ 这两个 state 必须放在**任何 early return 之前**。
-			* 曾经放在"加载完再往下走"的分支里 → 首渲染 4 个 hook、数据到位后变 6 个，
-			* React 直接报 #310（Rendered more hooks than during the previous render），
-			* 整个设置页白屏。hooks 的数量每次渲染必须一模一样。
-			*/
 			const [activeScope, setActiveScope] = (0, react.useState)("common");
 			const [closed, setClosed] = (0, react.useState)({});
 			const load = (0, react.useCallback)(async () => {
@@ -1324,15 +1254,12 @@ window.__ModuleLoader__.load({
 			const datas = state.datas;
 			const memory = state.memory;
 			const current = scopes.includes(activeScope) ? activeScope : scopes[0] ?? "common";
-			/** 该作用域有没有自己的桶（三个模块任一）—— 决定 chips 上的实心点。 */
 			const hasBucket = (scope) => state.presets?.[scope] !== void 0 || datas?.presets[scope] !== void 0 || memory?.presets[scope] !== void 0;
-			/** 作用域显示名：公共默认用文案，preset 用「id · 名字」。 */
 			const scopeLabel = (scope) => {
 				if (scope === "common") return t("commonTitle");
 				const row = roster.get(scope);
 				return row?.name === void 0 || row.name.length === 0 ? scope : `${scope} · ${row.name}`;
 			};
-			/** 一节：标题 + 徽标 + 当前作用域的内容（key 带 scope → 切作用域时强制重挂载）。 */
 			const sectionOf = (key, title, hint, badges, body) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Section, {
 				title,
 				hint,
@@ -1399,7 +1326,7 @@ window.__ModuleLoader__.load({
 						},
 						children: current === "common" ? t("commonHint") : `${t("presetHint")} · ${t("applyTo")}: ${scopeLabel(current)}`
 					}),
-					state.mounted ? sectionOf("preinject", t("preinjectTitle"), t("preinjectHint"), [state.presets?.[current] !== void 0 ? t("badgeOverridden") : t("badgeInherit")], /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ScopePanel, {
+					state.mounted ? sectionOf("preinject", t("preinjectTitle"), t("preinjectHint"), [state.presets?.[current] !== void 0 ? t("badgeOverridden") : t("badgeInherit")], /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PreinjectPanel, {
 						t,
 						scope: current,
 						bucket: state.presets?.[current],
@@ -1412,16 +1339,7 @@ window.__ModuleLoader__.load({
 						scope: current,
 						bucket: datas.presets[current],
 						effective: datas.effective[current],
-						defaults: datas.defaults ?? {
-							enabled: false,
-							dbPath: "",
-							autoinject: {
-								rounds: true,
-								every: 8,
-								afterTool: true,
-								minGap: 4
-							}
-						},
+						defaults: datas.defaults ?? DEFAULT_DATAS,
 						onSaved: load
 					}, `datas:${current}`)) : null,
 					memory !== void 0 && memory.mounted ? sectionOf("memory", t("memoryTitle"), t("memoryHint"), [memory.presets[current]?.enabled ?? memory.effective[current]?.enabled ?? false ? t("on") : t("off"), memory.presets[current] !== void 0 ? t("badgeOverridden") : t("badgeInherit")], /* @__PURE__ */ (0, react_jsx_runtime.jsx)(MemoryPanel, {
@@ -1429,35 +1347,14 @@ window.__ModuleLoader__.load({
 						scope: current,
 						bucket: memory.presets[current],
 						effective: memory.effective[current],
-						defaults: memory.defaults ?? {
-							enabled: false,
-							dbPath: "",
-							owner: "dev",
-							dream: {
-								enabled: true,
-								intervalMs: 144e5,
-								batch: 20,
-								provider: "",
-								model: "",
-								preset: "",
-								cwd: ""
-							}
-						},
-						dream: memory.dream ?? {
-							running: false,
-							started: false,
-							config: null,
-							last: null
-						},
+						defaults: memory.defaults ?? DEFAULT_MEMORY,
+						dream: memory.dream ?? EMPTY_DREAM,
 						onSaved: load
 					}, `memory:${current}`)) : null
 				]
 			});
 		}
-		/**
-		* 注册设置页。
-		* @param ctx - 浏览器插件上下文。
-		*/
+		/** 注册设置页。 */
 		function apply(ctx) {
 			const slots = ctx.slots;
 			const locale = ctx.locale;

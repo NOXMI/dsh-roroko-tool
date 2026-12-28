@@ -15,7 +15,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { ContentBlock } from '@deepseek-ai/dsh-llm'
+import { textRender } from '../bucket-store.js'
 import {
   TABLES, clampLimit, pickCandidates, renderQuery, splitKws, splitSlots,
   type QueryTableKey, type Row,
@@ -51,11 +51,6 @@ function adHocRows(db: DatabaseSync, tableName: string, exclude: Set<string>): A
     out.push({ name, description: String(row.description ?? '') })
   }
   return out
-}
-
-/** 工具输出统一渲染:text content block。 */
-function textRender(_args: unknown, value: string): ContentBlock[] {
-  return [{ type: 'text', text: value }]
 }
 
 /** 注册 roroko_datas_query；总开关打开时由 datas/index.ts 调用。

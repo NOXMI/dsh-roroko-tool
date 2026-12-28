@@ -24,6 +24,7 @@ import { DatabaseSync } from 'node:sqlite'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import type {} from '@deepseek-ai/dsh-llm/types'
 import type { Row } from './query-form.js'
 import { readDatasState, resolveDatas, type AutoinjectSettings, type DatasConfig } from './presets.js'
 import {
@@ -34,10 +35,9 @@ import {
 export const moduleName = 'roroko-datas-autoinject'
 
 /**
- * 消息来源是 merge-extensible 的和类型：每个生产者在自己模块里声明自己的 kind。
- * v4 之后没有 catch-all 的 `plugin` kind，所以这里必须自己登记。
+ * 消息来源是 merge-extensible 的和类型：DSH 0.4.0 起统一在 `@deepseek-ai/dsh-llm/types` 声明。
  */
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'roroko-datas-autoinject': { kind: 'roroko-datas-autoinject' }
   }

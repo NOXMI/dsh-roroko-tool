@@ -193,6 +193,18 @@ try {
   await step()
   eq('关掉后工具全撤下', [...registered.keys()], [])
   eq('工具已建表（库文件落盘）', existsSync(join(dir, 'm.db')), true)
+
+  // ── agent-preset/selected 切换到非默认 preset 时同步总开关 ──────────────
+  await setMemoryBucket(dir, 'roroko', { enabled: true })
+  listeners.get('agent-preset/selected')('s-sel', 'roroko')
+  eq('agent-preset/selected 切到已启用的 preset 后立刻注册工具', [...registered.keys()].sort(),
+    ['roroko_mem_date', 'roroko_mem_edit', 'roroko_mem_id', 'roroko_mem_rough'])
+  // pre-step 收到旧 header 时不能把选中 preset 打回默认值
+  await listeners.get('agent/pre-step')(
+    { agent: { session: { id: 's-sel', header: { agentPreset: 'standard' } } }, turn: 1 },
+    async () => ({ kind: 'enter', messages: [] }),
+  )
+  eq('select 之后 pre-step 不打回默认 preset', [...registered.keys()].length, 4)
 } finally {
   await rm(dir, { recursive: true, force: true })
 }

@@ -1,9 +1,16 @@
 import z from "@deepseek-ai/schemastery";
 import { DatabaseSync } from "node:sqlite";
 import { Context } from "@deepseek-ai/cordis";
-//#region src/presets.d.ts
+import "@deepseek-ai/dsh-llm/types";
+//#region src/bucket-store.d.ts
 /** 公共默认桶名。 */
 declare const COMMON = "common";
+/** 分桶覆盖层的标准落盘结构。 */
+interface BucketState<TBucket> {
+  presets: Record<string, TBucket>;
+}
+//#endregion
+//#region src/presets.d.ts
 /** 一个桶里能覆盖的字段。 */
 interface PreinjectBucket {
   systemFiles?: string[];
@@ -11,41 +18,18 @@ interface PreinjectBucket {
   suppressSections?: string[];
 }
 /** 整份状态。 */
-interface PreinjectState {
-  presets: Record<string, PreinjectBucket>;
-}
-/** 读整份状态（同步：系统段 provider 不能 await）。 */
-declare function readState(root: string): PreinjectState;
-/**
- * 部分覆盖某个桶：body 里给了的字段盖上去，没给的保留。
- * 合并后空桶直接删掉（回到跟随公共默认 / 接线 config），不留空桶压住下层。
- * @param root - 身份根。
- * @param scope - 桶名（common 或 preset id）。
- * @param patch - 待写入字段。
- * @returns 落盘后的整份状态。
- */
-declare function setBucket(root: string, scope: string, patch: Record<string, unknown>): Promise<PreinjectState>;
-/**
- * 删掉某个桶（该 preset 回到公共默认 / 接线 config）。
- * @param root - 身份根。
- * @param scope - 桶名。
- * @returns 落盘后的整份状态。
- */
-declare function clearBucket(root: string, scope: string): Promise<PreinjectState>;
-/**
- * 解析某个 preset 的覆盖层：具体桶叠在公共桶之上，只叠存在的字段。
- * @param state - 整份状态。
- * @param presetId - 会话的 preset id；空 = 只看公共桶。
- * @returns 合成后的覆盖层。
- */
+type PreinjectState = BucketState<PreinjectBucket>;
+declare const readState: (root: string) => BucketState<PreinjectBucket>;
+declare const setBucket: (root: string, scope: string, patch: Record<string, unknown>) => Promise<BucketState<PreinjectBucket>>;
+declare const clearBucket: (root: string, scope: string) => Promise<BucketState<PreinjectBucket>>;
+/** 解析某个 preset 的覆盖层：具体桶叠在公共桶之上，只叠存在的字段。 */
 declare function resolveBucket(state: PreinjectState, presetId: string | undefined): PreinjectBucket;
 //#endregion
 //#region src/preinject.d.ts
 /**
- * 消息来源是 merge-extensible 的和类型：每个生产者在自己模块里声明自己的 kind。
- * v4 之后没有 catch-all 的 `plugin` kind，所以这里必须自己登记。
+ * 消息来源是 merge-extensible 的和类型：DSH 0.4.0 起统一在 `@deepseek-ai/dsh-llm/types` 声明。
  */
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'roroko-preinject': {
       kind: 'roroko-preinject';
@@ -90,81 +74,47 @@ interface EffectiveConfig {
 declare function resolveEffective(config: PreinjectConfig, state: PreinjectState, presetId: string | undefined): EffectiveConfig;
 //#endregion
 //#region src/datas/presets.d.ts
-/** 服务器默认库路径（0.1.6 一贯口径）。 */
+/** 服务器默认库路径。 */
 declare const DEFAULT_DB_PATH = "/var/www/api/database/soul.db";
 /** state 自动注入的开关与节奏。 */
 interface AutoinjectSettings {
-  /** 轮数触发总开关。 */
   rounds: boolean;
-  /** 每 N 轮注一次。 */
   every: number;
-  /** 取过料后注入。 */
   afterTool: boolean;
-  /** 两次注入之间至少隔 N 轮（0 = 不限制）。 */
   minGap: number;
 }
 /** 内置默认（最底层）。 */
 declare const AUTOINJECT_DEFAULTS: AutoinjectSettings;
 /** 接线参数（preset 的 config.datas）。 */
 interface DatasConfig {
-  /** false 时不挂载本模块。 */
   enabled?: boolean;
-  /** 身份根（覆盖层目录的基准），默认 $DSH_HOME/roroko。 */
   root?: string;
-  /** soul.db 路径。 */
   dbPath?: string;
-  /** state 自动注入。 */
   autoinject?: Partial<AutoinjectSettings>;
 }
 /** 一个桶里能覆盖的字段（autoinject 逐字段叠加，不是整组替换）。 */
 interface DatasBucket {
-  /** 总开关：false/未设 = 不注册四把工具、不注入 state 短条。 */
   enabled?: boolean;
   dbPath?: string;
   autoinject?: Partial<AutoinjectSettings>;
 }
 /** 整份覆盖层状态。 */
-interface DatasState {
-  presets: Record<string, DatasBucket>;
-}
+type DatasState = BucketState<DatasBucket>;
 /** 四层合成后的有效参数。 */
 interface EffectiveDatas {
-  /** 总开关：默认关，设置页勾选才开。 */
   enabled: boolean;
   dbPath: string;
   autoinject: AutoinjectSettings;
 }
-/** 覆盖层文件。 */
-declare function datasStateFile(root: string): string;
-/** autoinject 清洗：只留给了的字段，一个都没给就丢（返回 undefined = 这一组没覆盖）。 */
+/** autoinject 清洗：只留给了的字段，一个都没给就丢。 */
 declare function cleanAutoinject(value: unknown): Partial<AutoinjectSettings> | undefined;
-/** 读整份覆盖层（同步：pre-step 判定要用）。 */
-declare function readDatasState(root: string): DatasState;
-/**
- * 部分覆盖某个桶：body 里给了的字段盖上去，没给的保留。
- * 传 `null` 表示删掉该键；合并后空桶直接删掉（回到跟随下层）。
- * @param root - 身份根。
- * @param scope - 桶名（common 或 preset id）。
- * @param patch - 待写入字段。
- * @returns 落盘后的整份状态。
- */
-declare function setDatasBucket(root: string, scope: string, patch: Record<string, unknown>): Promise<DatasState>;
-/**
- * 删掉某个桶（该 preset 回到公共默认 / 接线 config）。
- * @param root - 身份根。
- * @param scope - 桶名。
- * @returns 落盘后的整份状态。
- */
-declare function clearDatasBucket(root: string, scope: string): Promise<DatasState>;
+declare const datasStateFile: (root: string) => string;
+declare const readDatasState: (root: string) => BucketState<DatasBucket>;
+declare const setDatasBucket: (root: string, scope: string, patch: Record<string, unknown>) => Promise<BucketState<DatasBucket>>;
+declare const clearDatasBucket: (root: string, scope: string) => Promise<BucketState<DatasBucket>>;
 /** 接线层原样（没写的字段就是没写）。 */
 declare function datasWiring(config: DatasConfig): Record<string, unknown>;
-/**
- * 四层合成：默认 ← 接线 config ← 公共桶 ← 分 preset 桶。
- * @param config - preset 接线层。
- * @param state - 覆盖层状态。
- * @param presetId - 会话的 preset id；空 = 只吃公共桶。
- * @returns 该 preset 生效的参数。
- */
+/** 四层合成：默认 ← 接线 config ← 公共桶 ← 分 preset 桶。 */
 declare function resolveDatas(config: DatasConfig, state: DatasState, presetId: string | undefined): EffectiveDatas;
 //#endregion
 //#region src/time.d.ts
@@ -325,64 +275,41 @@ declare function buildDreamTask(entries: MemoryRow[]): string;
 declare function diffReflected(before: MemoryRow[], after: MemoryRow[]): number[];
 //#endregion
 //#region src/memory/presets.d.ts
-/** 公共默认桶名。 */
-declare const COMMON$1 = "common";
-/** 服务器默认库路径（与 soul.db 同目录，备份一起走）。 */
+/** 服务器默认库路径。 */
 declare const DEFAULT_MEMORY_DB_PATH = "/var/www/api/database/roroko_memory.db";
 /** 默认 owner 桶。 */
 declare const DEFAULT_OWNER = "dev";
 /** 接线参数（preset 的 config.memory）。 */
 interface MemoryConfig {
-  /** false 时不挂载本模块。 */
   enabled?: boolean;
-  /** 身份根（覆盖层目录的基准），默认 $DSH_HOME/roroko。 */
   root?: string;
-  /** 记忆库路径。 */
   dbPath?: string;
-  /** owner 桶。 */
   owner?: string;
-  /** dream（定时反思）的接线层字段。 */
   dream?: Partial<DreamConfig>;
 }
 /** 一个桶里能覆盖的字段（dream 逐字段叠加，不是整组替换）。 */
 interface MemoryBucket {
-  /** 总开关：false/未设 = 不注册四把工具、不起 dream。 */
   enabled?: boolean;
   dbPath?: string;
   owner?: string;
   dream?: Partial<DreamConfig>;
 }
 /** 整份覆盖层状态。 */
-interface MemoryState {
-  presets: Record<string, MemoryBucket>;
-}
+type MemoryState = BucketState<MemoryBucket>;
 /** 四层合成后的有效参数。 */
 interface EffectiveMemory {
-  /** 总开关：默认关，设置页勾选才开。 */
   enabled: boolean;
   dbPath: string;
   owner: string;
   dream: DreamConfig;
 }
-/** 覆盖层文件。 */
-declare function memoryStateFile(root: string): string;
-/** 读整份覆盖层（同步：pre-step 判定要用）。 */
-declare function readMemoryState(root: string): MemoryState;
-/**
- * 部分覆盖某个桶：body 里给了的字段盖上去，没给的保留。
- * 传 `null` 表示删掉该键；合并后空桶直接删掉（回到跟随下层）。
- */
-declare function setMemoryBucket(root: string, scope: string, patch: Record<string, unknown>): Promise<MemoryState>;
-/** 删掉某个桶（该 preset 回到公共默认 / 接线 config）。 */
-declare function clearMemoryBucket(root: string, scope: string): Promise<MemoryState>;
+declare const memoryStateFile: (root: string) => string;
+declare const readMemoryState: (root: string) => BucketState<MemoryBucket>;
+declare const setMemoryBucket: (root: string, scope: string, patch: Record<string, unknown>) => Promise<BucketState<MemoryBucket>>;
+declare const clearMemoryBucket: (root: string, scope: string) => Promise<BucketState<MemoryBucket>>;
 /** 接线层原样（没写的字段就是没写）。 */
 declare function memoryWiring(config: MemoryConfig): Record<string, unknown>;
-/**
- * 四层合成：默认 ← 接线 config ← 公共桶 ← 分 preset 桶。
- * @param config - preset 接线层。
- * @param state - 覆盖层状态。
- * @param presetId - 会话的 preset id；空 = 只吃公共桶。
- */
+/** 四层合成：默认 ← 接线 config ← 公共桶 ← 分 preset 桶。 */
 declare function resolveMemory(config: MemoryConfig, state: MemoryState, presetId: string | undefined): EffectiveMemory;
 //#endregion
 //#region src/datas/query-form.d.ts
@@ -514,8 +441,8 @@ declare function runStateUpdate(db: DatabaseSync, fields: Record<string, unknown
 declare const name = "roroko-tool";
 /** 子模块配置：schema 化之后，Plugins 页才有本插件自己的页面与表单。 */
 declare const Config: z<RorokoToolConfig>;
-/** 本包版本（设置页显示用）。 */
-declare const version = "0.1.0";
+/** 本包版本（设置页显示用，与 package.json 保持同步）。 */
+declare const version = "0.2.0";
 /** 插件配置：一层桶对应一个子模块；桶设成 false 即不挂载。 */
 interface RorokoToolConfig {
   preinject?: PreinjectConfig | boolean;
@@ -539,4 +466,4 @@ interface AgentServices {
  */
 declare function apply(ctx: Context, config?: RorokoToolConfig): void;
 //#endregion
-export { AUTOINJECT_DEFAULTS, AgentServices, COMMON, Config, DEFAULTS, DEFAULT_DB_PATH, DEFAULT_MEMORY_DB_PATH, DEFAULT_OWNER, DREAM_DEFAULTS, DREAM_SKIP_KINDS, COMMON$1 as MEMORY_COMMON, RorokoToolConfig, TABLES, apply, buildDreamTask, cleanAutoinject, clearBucket, clearDatasBucket, clearMemoryBucket, cstDate, datasStateFile, datasWiring, diffReflected, escapeLike, fmtCst, fmtLastUsed, matchesSuppress, memoryStateFile, memoryWiring, name, normalizeAdd, normalizeDreamConfig, normalizeReflect, parseCstStamp, pickCandidates, pickQueue, readDatasState, readMemoryState, readState, renderQuery, resolveBucket, resolveDatas, resolveEffective, resolveMemory, resolveRange, runStateSnap, runStateUpdate, scoreRow, setBucket, setDatasBucket, setMemoryBucket, splitKeywords, splitKws, version };
+export { AUTOINJECT_DEFAULTS, AgentServices, COMMON, COMMON as MEMORY_COMMON, Config, DEFAULTS, DEFAULT_DB_PATH, DEFAULT_MEMORY_DB_PATH, DEFAULT_OWNER, DREAM_DEFAULTS, DREAM_SKIP_KINDS, RorokoToolConfig, TABLES, apply, buildDreamTask, cleanAutoinject, clearBucket, clearDatasBucket, clearMemoryBucket, cstDate, datasStateFile, datasWiring, diffReflected, escapeLike, fmtCst, fmtLastUsed, matchesSuppress, memoryStateFile, memoryWiring, name, normalizeAdd, normalizeDreamConfig, normalizeReflect, parseCstStamp, pickCandidates, pickQueue, readDatasState, readMemoryState, readState, renderQuery, resolveBucket, resolveDatas, resolveEffective, resolveMemory, resolveRange, runStateSnap, runStateUpdate, scoreRow, setBucket, setDatasBucket, setMemoryBucket, splitKeywords, splitKws, version };

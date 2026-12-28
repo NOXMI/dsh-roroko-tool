@@ -96,8 +96,8 @@ export const Config: z<RorokoToolConfig> = z.object({
     }),
   ]).description('记忆子模块：roroko_mem_* 四把工具 + dream 定时反思'),
 }) as z<RorokoToolConfig>
-/** 本包版本（设置页显示用）。 */
-export const version = '0.1.0'
+/** 本包版本（设置页显示用，与 package.json 保持同步）。 */
+export const version = '0.2.0'
 
 /** 插件配置：一层桶对应一个子模块；桶设成 false 即不挂载。 */
 export interface RorokoToolConfig {

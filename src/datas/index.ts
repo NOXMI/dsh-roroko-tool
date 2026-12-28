@@ -21,38 +21,26 @@
 import { DatabaseSync } from 'node:sqlite'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { ContentBlock } from '@deepseek-ai/dsh-llm'
-import { join } from 'node:path'
-import { homedir } from 'node:os'
+import { defaultRoot, resolveRoot, textRender } from '../bucket-store.js'
 import { applyQuery } from './query.js'
 import { runLookup, runRegister, runStateSnap, runStateUpdate } from './state.js'
 import { applyStateAutoinject } from './state-autoinject.js'
 import { readDatasState, resolveDatas, type DatasConfig } from './presets.js'
+import { createPresetTracker } from '../preset-tracker.js'
 import { registerDatasMount } from '../state.js'
 
 export type { DatasConfig } from './presets.js'
 export { COMMON, DEFAULT_DB_PATH, datasStateFile, readDatasState, resolveDatas, setDatasBucket, clearDatasBucket } from './presets.js'
+export { defaultRoot }
 
 /** 子模块标识：只用于日志与消息来源签名，不是独立插件。 */
 export const moduleName = 'roroko-datas'
-
-const dshHome = (): string => process.env.DSH_HOME ?? join(homedir(), '.dsh')
-
-/** 默认身份根（与 preinject 同一个）。 */
-export function defaultRoot(): string {
-  return join(dshHome(), 'roroko')
-}
 
 /** ctx 上本模块用到的最小面。 */
 interface Surface {
   tools: { register(definition: unknown): () => void }
   effect(callback: () => unknown, label?: string): unknown
   on(event: string, listener: (...args: any[]) => unknown): unknown
-}
-
-/** 工具输出统一渲染：text content block。 */
-function textRender(_args: unknown, value: string): ContentBlock[] {
-  return [{ type: 'text', text: value }]
 }
 
 /** 工具入口：按白名单操作 sqlite（表名列名全来自常量）。 */
@@ -73,12 +61,7 @@ function withDb(dbPath: string, fn: (db: DatabaseSync) => string): string {
 export function mount(ctx: Context, rawConfig: DatasConfig = {}): void {
   const surface = ctx as unknown as Surface
   const config: DatasConfig = { ...rawConfig }
-  const root = rawConfig.root !== undefined && rawConfig.root.trim().length > 0
-    ? rawConfig.root.trim()
-    : defaultRoot()
-
-  /** 本实例最近一次在 pre-step 里见到的 preset id。 */
-  let activePreset: string | undefined
+  const root = resolveRoot(rawConfig.root)
 
   /**
    * 总开关。默认关：设置页勾了才注册四把工具、才注入 state 短条。
@@ -86,40 +69,24 @@ export function mount(ctx: Context, rawConfig: DatasConfig = {}): void {
    * 为什么能做到"点一下就开"：`ctx.tools.register()` 返回注销函数，工具是
    * scope 里的活注册表，加了下一轮请求头就会带上、撤了下一轮就消失（agent-loop
    * 每个 step 比对 header 决定是否重发工具表）。所以这里不靠重挂载，靠每次
-   * pre-step / agent/created 现读覆盖层后 start / stop。
+   * pre-step / agent/created / agent-preset/selected 现读覆盖层后 start / stop。
    */
   let started = false
   let disposers: Array<() => void> = []
 
   surface.effect(() => registerDatasMount({ root, config }), 'datas.status()')
-  // 透传监听器：只记 preset，不改决策（放在 next 之前，尽早拿到）。
-  surface.on('agent/pre-step', (
-    payload: { agent?: { session?: { header?: { agentPreset?: string } } } },
-    next: () => Promise<unknown>,
-  ) => {
-    const presetId = payload.agent?.session?.header?.agentPreset
-    if (presetId !== undefined) activePreset = presetId
-    // 开或关在下一步之前对齐（设置页刚改完也能吃到）。
-    sync()
-    return next()
-  })
 
-  // 会话创建时就记（首次装配/首个工具调用都可能早于首次 pre-step 之后的记账）。
-  surface.on('agent/created', async (payload: { agent?: { session?: { header?: { agentPreset?: string } } } }) => {
-    const presetId = payload.agent?.session?.header?.agentPreset
-    if (presetId !== undefined) activePreset = presetId
-    sync()
-  })
+  const tracker = createPresetTracker(ctx, { onChange: () => sync() })
 
   /** 每次执行现读：preset 覆盖层可能刚被设置页改过。 */
-  const dbPath = (): string => resolveDatas(config, readDatasState(root), activePreset).dbPath
+  const dbPath = (): string => resolveDatas(config, readDatasState(root), tracker.current()).dbPath
 
   /** 打开：注册四把工具 + 起自动注入。 */
   const start = (): void => {
     if (started) return
     started = true
     disposers.push(applyQuery(ctx, dbPath))
-    disposers.push(applyStateAutoinject(ctx, root, config, () => activePreset))
+    disposers.push(applyStateAutoinject(ctx, root, config, () => tracker.current()))
     disposers.push(surface.tools.register(lookupTool))
     disposers.push(surface.tools.register(registerTool))
     disposers.push(surface.tools.register(stateTool))
@@ -143,7 +110,7 @@ export function mount(ctx: Context, rawConfig: DatasConfig = {}): void {
   /** 按总开关对齐一次（幂等，开关没变就什么都不做）。 */
   const sync = (): void => {
     try {
-      if (resolveDatas(config, readDatasState(root), activePreset).enabled) start()
+      if (resolveDatas(config, readDatasState(root), tracker.current()).enabled) start()
       else stop()
     } catch (error) {
       // 读覆盖层失败不该把 step 打崩：保持现状。
