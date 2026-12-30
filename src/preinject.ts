@@ -33,7 +33,7 @@ import { homedir } from 'node:os'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-llm/types'
 import type { Context } from '@deepseek-ai/cordis'
-import { createPresetTracker, type SessionLike } from './preset-tracker.js'
+import { createPresetTracker, type PresetProjectionLike, type SessionLike } from './preset-tracker.js'
 import { defaultRoot, resolveRoot } from './bucket-store.js'
 import { readState, resolveBucket, COMMON, type PreinjectBucket, type PreinjectState } from './presets.js'
 import { registerMount, type MountStatus } from './state.js'
@@ -230,12 +230,16 @@ async function userSegmentText(
  * @param ctx - 宿主上下文（通常是 preset scope 里的子 fiber）。
  * @param rawConfig - 子模块配置（preset 的 config.preinject）。
  */
-export function mount(ctx: Context, rawConfig: PreinjectConfig = {}): void {
+export function mount(
+  ctx: Context,
+  rawConfig: PreinjectConfig = {},
+  presets?: () => PresetProjectionLike | undefined,
+): void {
   const surface = ctx as unknown as Surface
   const config: PreinjectConfig = { ...rawConfig }
   const root = resolveRoot(rawConfig.root)
 
-  const tracker = createPresetTracker(ctx, { listenPreStep: false })
+  const tracker = createPresetTracker(ctx, { listenPreStep: false, presets })
 
   const status: MountStatus = { root, config }
   surface.effect(() => registerMount(status), 'preinject.status()')

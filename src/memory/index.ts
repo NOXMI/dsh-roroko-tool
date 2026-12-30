@@ -39,7 +39,7 @@ import {
   runDreamSession, type DreamAgentsLike, type DreamPresetsLike, type DreamSessionsLike,
 } from './dream-session.js'
 import { readMemoryState, resolveMemory, type MemoryConfig } from './presets.js'
-import { createPresetTracker } from '../preset-tracker.js'
+import { createPresetTracker, type PresetProjectionLike } from '../preset-tracker.js'
 import { registerMemoryMount } from '../state.js'
 
 export type { MemoryConfig } from './presets.js'
@@ -108,7 +108,10 @@ export function mount(
 
   surface.effect(() => registerMemoryMount({ root, config, runtime }), 'memory.status()')
 
-  const tracker = createPresetTracker(ctx, { onChange: () => sync() })
+  const tracker = createPresetTracker(ctx, {
+    onChange: () => sync(),
+    presets: () => hostServices?.().presets as PresetProjectionLike | undefined,
+  })
 
   /** 每次现读：preset 覆盖层可能刚被设置页改过。 */
   const resolved = (): ReturnType<typeof resolveMemory> =>
@@ -130,6 +133,7 @@ export function mount(
 
   const editTool = defineTool({
     name: 'roroko_mem_edit',
+    host: 'independent',
     description:
       '洛洛可记忆的写入与反思。'
       + 'op=add 记一条新记忆:content 是初摘要,summary 是粗筛/回查时看到的那句。'
@@ -203,6 +207,7 @@ export function mount(
 
   const dateTool = defineTool({
     name: 'roroko_mem_date',
+    host: 'independent',
     description:
       '洛洛可记忆按日期回查:返回 id / 时间 / 类别 / 摘要 / 未反思标记。'
       + '默认区间 = 今天 + 昨天 —— **会话开始时先调它**;'
@@ -231,6 +236,7 @@ export function mount(
 
   const roughTool = defineTool({
     name: 'roroko_mem_rough',
+    host: 'independent',
     description:
       '洛洛可记忆关键词检索:返回命中的 id / 时间 / 类别 / 摘要。'
       + '**想不起某事时先调它**,别硬编。keywords 用空格或逗号分隔(≤8 个词,**每个词都要出现**才命中)。'
@@ -259,6 +265,7 @@ export function mount(
 
   const idTool = defineTool({
     name: 'roroko_mem_id',
+    host: 'independent',
     description:
       '洛洛可记忆按 id 取完整内容(初摘要 content + 出处 source)。'
       + 'id 从 roroko_mem_rough / roroko_mem_date 的结果里拿 —— **只在摘要不足以判断时才取,别一次捞一堆**。'

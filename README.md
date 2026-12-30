@@ -1,6 +1,6 @@
 # @roroko-tool/dsh-roroko-tool
 
-单入口、多子模块的 DeepSeek Harness（**0.4.0+**）插件包，包含上下文注入、素材库、记忆系统与设置页。
+单入口、多子模块的 DeepSeek Harness（**0.4.0-rc.2+**）插件包，包含上下文注入、素材库、记忆系统与设置页。
 
 ## 模块与结构
 
@@ -14,12 +14,12 @@
 cordis.patch.yml      仅插入宿主行（不内置 preset）
 src/index.ts          插件入口，按模块配置独立 inject 子 fiber
 src/bucket-store.ts   共用按预设分层的 JSON 覆盖层存储、数据根目录与 clampInt
-src/preset-tracker.ts 统一追踪 agent/created、agent-preset/selected 与 pre-step
+src/preset-tracker.ts 统一追踪 agent/created、agent-preset/selected、0.4.0 presetForSession 投影与 pre-step
 src/time.ts           统一 CST(+0800) 时间口径（fmtCst / cstDate / parseCstStamp）
 src/preinject.ts      双段上下文注入与系统段过滤
 src/datas/            素材库工具与 state 自动注入
 src/memory/           记忆工具与 dream 定时反思
-src/routes.ts         设置页 HTTP 路由（/roroko-tool/state · /config · /dream）
+src/routes.ts         设置页 HTTP 路由（/roroko-tool/state · /config · /dream，多实例共享租约）
 src/client/           设置页前端（React 19，shared + panels/*）
 lib/ · client/        预构建产物（随仓库提交，安装零编译）
 ```
@@ -69,8 +69,8 @@ lib/ · client/        预构建产物（随仓库提交，安装零编译）
   - `systemFiles` 通过动态 `section.text` 回调每次装配现读，关闭变量插值（`interpolate: false`），避免正文含 `{{...}}` 导致 0.4.0 组装失败。
   - `userFiles` 原样纯拼接，在每会话首次 `agent/pre-step` 追加于用户消息之后（内存判重）。路径相对 `root` 解析，支持 `~/` 与绝对路径，缺文件静默跳过。
   - `suppressSections` 叠加于内置屏蔽项（`context:file-reference`、`tool:*`、`ui:deliverable-file-references`、`harness:source`、`app:web-surface`），尾部 `*` 前缀匹配。
-- **`datas`**：`node:sqlite` 直连 `soul.db`（编译期白名单 SQL）；无 `kw` 默认全池发散随机，单字词不作记录侧命中依据，`hit_count` / `last_used_at` 只展示不排序；`state` 自动注入按 `rounds / every / afterTool / minGap` 及压缩事件触发，仅追加至消息尾部。
-- **`memory` & `dream`**：`node:sqlite` 直连 `roroko_memory.db`；`dream` 按队列拉取未反思条目，通过 `agents.create` 起一次性会话执行，并回读 `reflected_at` 做事实门禁与审计落盘。
+- **`datas`**：`node:sqlite` 直连 `soul.db`（编译期白名单 SQL，工具声明 `host: 'independent'` 兼容远端执行宿主）；无 `kw` 默认全池发散随机，单字词不作记录侧命中依据，`hit_count` / `last_used_at` 只展示不排序；`state` 自动注入按 `rounds / every / afterTool / minGap` 及压缩事件触发，仅追加至消息尾部。
+- **`memory` & `dream`**：`node:sqlite` 直连 `roroko_memory.db`（工具声明 `host: 'independent'`）；`dream` 按队列拉取未反思条目，通过 `agents.create` 起一次性会话执行，并回读 `reflected_at` 做事实门禁与审计落盘。
 - **时间口径**：读写库一律使用 `src/time.ts` 的 CST(+0800) `YYYY-MM-DD HH:mm:ss`，禁用 `toISOString()`。
 
 ## 设置页与路由

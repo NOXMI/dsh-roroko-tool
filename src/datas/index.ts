@@ -26,7 +26,7 @@ import { applyQuery } from './query.js'
 import { runLookup, runRegister, runStateSnap, runStateUpdate } from './state.js'
 import { applyStateAutoinject } from './state-autoinject.js'
 import { readDatasState, resolveDatas, type DatasConfig } from './presets.js'
-import { createPresetTracker } from '../preset-tracker.js'
+import { createPresetTracker, type PresetProjectionLike } from '../preset-tracker.js'
 import { registerDatasMount } from '../state.js'
 
 export type { DatasConfig } from './presets.js'
@@ -58,7 +58,11 @@ function withDb(dbPath: string, fn: (db: DatabaseSync) => string): string {
  * @param ctx - 宿主上下文（通常是 preset scope 里的子 fiber）。
  * @param rawConfig - 子模块配置（preset 的 config.datas）。
  */
-export function mount(ctx: Context, rawConfig: DatasConfig = {}): void {
+export function mount(
+  ctx: Context,
+  rawConfig: DatasConfig = {},
+  presets?: () => PresetProjectionLike | undefined,
+): void {
   const surface = ctx as unknown as Surface
   const config: DatasConfig = { ...rawConfig }
   const root = resolveRoot(rawConfig.root)
@@ -76,7 +80,7 @@ export function mount(ctx: Context, rawConfig: DatasConfig = {}): void {
 
   surface.effect(() => registerDatasMount({ root, config }), 'datas.status()')
 
-  const tracker = createPresetTracker(ctx, { onChange: () => sync() })
+  const tracker = createPresetTracker(ctx, { onChange: () => sync(), presets })
 
   /** 每次执行现读：preset 覆盖层可能刚被设置页改过。 */
   const dbPath = (): string => resolveDatas(config, readDatasState(root), tracker.current()).dbPath
@@ -120,6 +124,7 @@ export function mount(ctx: Context, rawConfig: DatasConfig = {}): void {
 
   const lookupTool = defineTool({
     name: 'roroko_datas_lookup',
+    host: 'independent',
     description: '按名字精确查某素材(场景/穿搭/道具/伴侣)的完整详情,返回过滤后的字段。遇到不认识的名字先查这里。',
     parameters: {
       name: {
@@ -139,6 +144,7 @@ export function mount(ctx: Context, rawConfig: DatasConfig = {}): void {
 
   const registerTool = defineTool({
     name: 'roroko_datas_register',
+    host: 'independent',
     description:
       '素材兜底注册:场景/穿搭/道具/伴侣不在库里时注册入 ad_hoc 表。'
       + '若主表已有同名,则把名字分词合并进关键词,不重复录入。type 取 scene|clothing|items|companion。',
@@ -170,6 +176,7 @@ export function mount(ctx: Context, rawConfig: DatasConfig = {}): void {
 
   const stateTool = defineTool({
     name: 'roroko_datas_state',
+    host: 'independent',
     description:
       '洛洛可状态读写:单行状态存叙事(scene/truth/decision/position/body_state/behavior)'
       + '、身体(sex_state/arousal/fatigue/companion_*)、穿搭(outfit_*)、道具(sexual_items)与计数器'

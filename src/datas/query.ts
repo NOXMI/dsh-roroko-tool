@@ -58,6 +58,7 @@ function adHocRows(db: DatabaseSync, tableName: string, exclude: Set<string>): A
 export function applyQuery(ctx: Context, dbPath: () => string): () => void {
   return ctx.tools.register(defineTool({
     name: 'roroko_datas_query',
+    host: 'independent',
     description:
       '洛洛可素材库取料:查场景/穿搭/道具/伴侣的候选,返回 markdown 表。'
       + '默认**发散**(池内均匀随机,每次结果不同);给了 kw 或收束条件即**收束**。'

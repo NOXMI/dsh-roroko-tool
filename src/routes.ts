@@ -10,6 +10,12 @@
  *   POST /roroko-tool/dream   memory 的「立即整理一次」（dream 未起时如实报错）
  *
  * 桶写完下一步装配就生效——三个子模块的执行侧都每次现读，不需要重挂载。
+ *
+ * 0.3/0.4 起 webServer.register() 对重复的 (kind, path) 直接抛错，而同一个包既会
+ * 作为 profile 宿主行挂载，也会在每个用到它的 preset 作用域里各挂一份实例。
+ * 路由因此不能由各实例各自注册：retainStateRoutes() 按 webServer 实例维护一张
+ * 引用计数租约，第一个持有者注册，后续持有者只计数并贡献 registry 视图，最后
+ * 一个释放时才真正注销。
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { stat } from 'node:fs/promises'
@@ -45,6 +51,37 @@ export interface PresetRegistryLike {
   list(): Promise<Array<{ id: string; name?: string; description?: string; broken?: string }>>
   /** 各 preset 的插件行；用来只留真挂了我们插件的那些。 */
   compositionInventory?(): Promise<Array<{ id: string; rows: ReadonlyArray<{ moduleName: string }> }>>
+  /** 0.4.0 官方会话投影：O(1) 读取会话当前生效的 preset id（含重启恢复与 fork）。 */
+  presetForSession?(session: unknown): string | null
+}
+
+/** 同一 webServer 上共用的一组三条路由（跨宿主行 / 各 preset 实例）。 */
+interface SharedRoutes {
+  holders: number
+  registries: Set<() => PresetRegistryLike | undefined>
+  release?: () => void
+}
+
+const ROUTES_KEY = Symbol.for('@roroko-tool/dsh-roroko-tool:state-routes:v2')
+
+function sharedRoutesMap(): WeakMap<WebServerLike, SharedRoutes> {
+  const host = globalThis as unknown as Record<symbol, WeakMap<WebServerLike, SharedRoutes> | undefined>
+  let map = host[ROUTES_KEY]
+  if (map === undefined) {
+    map = new WeakMap<WebServerLike, SharedRoutes>()
+    host[ROUTES_KEY] = map
+  }
+  return map
+}
+
+function sharedRoutesFor(server: WebServerLike): SharedRoutes {
+  const map = sharedRoutesMap()
+  let shared = map.get(server)
+  if (shared === undefined) {
+    shared = { holders: 0, registries: new Set() }
+    map.set(server, shared)
+  }
+  return shared
 }
 
 /** 本包包名：preset 里那行的 moduleName。 */
@@ -176,7 +213,20 @@ export function registerStateRoutes(
     }
   }
 
-  const offState = server.register({
+  const registered: Array<() => void> = []
+  const register = (route: Parameters<WebServerLike['register']>[0]): void => {
+    try {
+      registered.push(server.register(route))
+    } catch (error) {
+      // 中途某条路由注册失败时回滚已注册的前几条，避免残留半套路由。
+      for (const off of registered.splice(0).reverse()) {
+        try { off() } catch { /* 清理失败不掩盖原始错误 */ }
+      }
+      throw error
+    }
+  }
+
+  register({
     kind: 'exact',
     path: `${PREFIX}/state`,
     handler: async (req, res) => {
@@ -265,7 +315,7 @@ export function registerStateRoutes(
     },
   })
 
-  const offConfig = server.register({
+  register({
     kind: 'exact',
     path: `${PREFIX}/config`,
     handler: async (req, res) => {
@@ -336,7 +386,7 @@ export function registerStateRoutes(
 
   // dream：看状态 / 立即整理一次。数据取自 memory 子模块登记在进程内的运行面；
   // 没接 dream 时如实回 started:false，不假装。
-  const offDream = server.register({
+  register({
     kind: 'exact',
     path: `${PREFIX}/dream`,
     handler: async (req, res) => {
@@ -373,9 +423,59 @@ export function registerStateRoutes(
   })
 
   return () => {
-    offState()
-    offConfig()
-    offDream()
+    for (const off of registered.splice(0).reverse()) off()
+  }
+}
+
+/**
+ * 领取一份共享路由租约。宿主行与预设里的每个 roroko-tool 实例都会调用，
+ * 但同一 webServer 上只有第一个真正注册路由；所有活跃持有者都会向共用路由
+ * 贡献自己的 agentPresets 视图，先卸载的不影响仍在使用的实例，最后一份释放
+ * 后三条路由才真正下线（之后可重新注册）。
+ * @param server - webServer 服务。
+ * @param version - 本包版本，仅供页面显示。
+ * @param registry - preset 注册表取用函数。
+ * @returns 释放本次持有权的幂等函数。
+ */
+export function retainStateRoutes(
+  server: WebServerLike,
+  version: string,
+  registry?: () => PresetRegistryLike | undefined,
+): () => void {
+  const shared = sharedRoutesFor(server)
+  const getRegistry = registry ?? (() => undefined)
+  shared.registries.add(getRegistry)
+
+  if (shared.holders === 0) {
+    try {
+      shared.release = registerStateRoutes(server, version, () => {
+        for (const lookup of shared.registries) {
+          const found = lookup()
+          if (found !== undefined) return found
+        }
+        return undefined
+      })
+    } catch (error) {
+      shared.registries.delete(getRegistry)
+      if (shared.holders === 0 && shared.registries.size === 0) {
+        sharedRoutesMap().delete(server)
+      }
+      throw error
+    }
+  }
+  shared.holders += 1
+
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    shared.registries.delete(getRegistry)
+    shared.holders -= 1
+    if (shared.holders > 0) return
+    const release = shared.release
+    shared.release = undefined
+    sharedRoutesMap().delete(server)
+    release?.()
   }
 }
 

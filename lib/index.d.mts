@@ -2,6 +2,7 @@ import z from "@deepseek-ai/schemastery";
 import { DatabaseSync } from "node:sqlite";
 import { Context } from "@deepseek-ai/cordis";
 import "@deepseek-ai/dsh-llm/types";
+import { IncomingMessage, ServerResponse } from "node:http";
 //#region src/bucket-store.d.ts
 /** 公共默认桶名。 */
 declare const COMMON = "common";
@@ -437,6 +438,45 @@ declare function runStateSnap(db: DatabaseSync, now: Date): string;
 /** roroko_datas_state update：宽松 fields → 白名单列写回，含 incr 快捷计数。 */
 declare function runStateUpdate(db: DatabaseSync, fields: Record<string, unknown>, now: Date): string;
 //#endregion
+//#region src/routes.d.ts
+/** webServer 服务的最小面。 */
+interface WebServerLike {
+  register(route: {
+    kind: 'exact' | 'prefix';
+    path: string;
+    handler: (req: IncomingMessage, res: ServerResponse) => void | Promise<void>;
+  }): () => void;
+}
+/** agent preset 注册表的最小面（列 roster 用）。 */
+interface PresetRegistryLike {
+  list(): Promise<Array<{
+    id: string;
+    name?: string;
+    description?: string;
+    broken?: string;
+  }>>;
+  /** 各 preset 的插件行；用来只留真挂了我们插件的那些。 */
+  compositionInventory?(): Promise<Array<{
+    id: string;
+    rows: ReadonlyArray<{
+      moduleName: string;
+    }>;
+  }>>;
+  /** 0.4.0 官方会话投影：O(1) 读取会话当前生效的 preset id（含重启恢复与 fork）。 */
+  presetForSession?(session: unknown): string | null;
+}
+/**
+ * 领取一份共享路由租约。宿主行与预设里的每个 roroko-tool 实例都会调用，
+ * 但同一 webServer 上只有第一个真正注册路由；所有活跃持有者都会向共用路由
+ * 贡献自己的 agentPresets 视图，先卸载的不影响仍在使用的实例，最后一份释放
+ * 后三条路由才真正下线（之后可重新注册）。
+ * @param server - webServer 服务。
+ * @param version - 本包版本，仅供页面显示。
+ * @param registry - preset 注册表取用函数。
+ * @returns 释放本次持有权的幂等函数。
+ */
+declare function retainStateRoutes(server: WebServerLike, version: string, registry?: () => PresetRegistryLike | undefined): () => void;
+//#endregion
 //#region src/index.d.ts
 declare const name = "roroko-tool";
 /** 子模块配置：schema 化之后，Plugins 页才有本插件自己的页面与表单。 */
@@ -466,4 +506,4 @@ interface AgentServices {
  */
 declare function apply(ctx: Context, config?: RorokoToolConfig): void;
 //#endregion
-export { AUTOINJECT_DEFAULTS, AgentServices, COMMON, COMMON as MEMORY_COMMON, Config, DEFAULTS, DEFAULT_DB_PATH, DEFAULT_MEMORY_DB_PATH, DEFAULT_OWNER, DREAM_DEFAULTS, DREAM_SKIP_KINDS, RorokoToolConfig, TABLES, apply, buildDreamTask, cleanAutoinject, clearBucket, clearDatasBucket, clearMemoryBucket, cstDate, datasStateFile, datasWiring, diffReflected, escapeLike, fmtCst, fmtLastUsed, matchesSuppress, memoryStateFile, memoryWiring, name, normalizeAdd, normalizeDreamConfig, normalizeReflect, parseCstStamp, pickCandidates, pickQueue, readDatasState, readMemoryState, readState, renderQuery, resolveBucket, resolveDatas, resolveEffective, resolveMemory, resolveRange, runStateSnap, runStateUpdate, scoreRow, setBucket, setDatasBucket, setMemoryBucket, splitKeywords, splitKws, version };
+export { AUTOINJECT_DEFAULTS, AgentServices, COMMON, COMMON as MEMORY_COMMON, Config, DEFAULTS, DEFAULT_DB_PATH, DEFAULT_MEMORY_DB_PATH, DEFAULT_OWNER, DREAM_DEFAULTS, DREAM_SKIP_KINDS, RorokoToolConfig, TABLES, apply, buildDreamTask, cleanAutoinject, clearBucket, clearDatasBucket, clearMemoryBucket, cstDate, datasStateFile, datasWiring, diffReflected, escapeLike, fmtCst, fmtLastUsed, matchesSuppress, memoryStateFile, memoryWiring, name, normalizeAdd, normalizeDreamConfig, normalizeReflect, parseCstStamp, pickCandidates, pickQueue, readDatasState, readMemoryState, readState, renderQuery, resolveBucket, resolveDatas, resolveEffective, resolveMemory, resolveRange, retainStateRoutes, runStateSnap, runStateUpdate, scoreRow, setBucket, setDatasBucket, setMemoryBucket, splitKeywords, splitKws, version };

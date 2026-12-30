@@ -15,14 +15,15 @@
  * 模块都不挂（否则会在全局 scope 抢 persona 位，与 prompt registry 冲突）。
  *
  * 宿主职责：webServer 可用时挂三条设置页数据路由（/roroko-tool/state、/config、
- * /reset），与子模块互不依赖。
+ * /dream），与子模块互不依赖。宿主行与各预设作用域会同时加载本模块，路由走
+ * routes.ts 的共享引用计数租约，同一 webServer 上只注册一次。
  */
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { mount as mountPreinject, type PreinjectConfig } from './preinject.js'
 import { mount as mountDatas, type DatasConfig } from './datas/index.js'
 import { mount as mountMemory, type MemoryConfig } from './memory/index.js'
-import { registerStateRoutes, type WebServerLike, type PresetRegistryLike } from './routes.js'
+import { retainStateRoutes, type WebServerLike, type PresetRegistryLike } from './routes.js'
 
 export { DEFAULTS, resolveEffective } from './preinject.js'
 export { COMMON, readState, resolveBucket, setBucket, clearBucket } from './presets.js'
@@ -48,6 +49,8 @@ export { runStateSnap, runStateUpdate } from './datas/state.js'
 export { cstDate, parseCstStamp } from './time.js'
 // 段名匹配（尾部 * 走前缀匹配）：设置页与冒烟测试共用同一口径。
 export { matchesSuppress } from './preinject.js'
+// 共享路由租约：供回归测试与多实例验证直接调用。
+export { retainStateRoutes } from './routes.js'
 
 export const name = 'roroko-tool'
 
@@ -158,13 +161,13 @@ export function apply(ctx: Context, config: RorokoToolConfig = {}): void {
   surface.inject(['webServer'], (scope) => {
     const server = (scope as unknown as { webServer: WebServerLike }).webServer
     ;(scope as unknown as { effect(fn: () => unknown, label?: string): unknown })
-      .effect(() => registerStateRoutes(server, version, () => registry), 'roroko-tool: 设置页路由')
+      .effect(() => retainStateRoutes(server, version, () => registry), 'roroko-tool: 设置页路由')
   })
 
   const preinject = config.preinject
   if (preinject !== undefined && preinject !== false && (preinject === true || preinject.enabled !== false)) {
     surface.inject(['systemPrompt'], (scope) => {
-      mountPreinject(scope, preinject === true ? {} : preinject)
+      mountPreinject(scope, preinject === true ? {} : preinject, () => registry)
     })
   }
 
@@ -172,7 +175,7 @@ export function apply(ctx: Context, config: RorokoToolConfig = {}): void {
   const datas = config.datas
   if (datas !== undefined && datas !== false && (datas === true || datas.enabled !== false)) {
     surface.inject(['tools'], (scope) => {
-      mountDatas(scope, datas === true ? {} : datas)
+      mountDatas(scope, datas === true ? {} : datas, () => registry)
     })
   }
 

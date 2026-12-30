@@ -39,7 +39,7 @@ async function writeState(presets) {
 }
 
 /** 假 ctx：section / 变量 / 监听器各自可查。 */
-function makeFake() {
+function makeFake(extras = {}) {
   const sections = new Map()
   const variables = new Map()
   const listeners = new Map()
@@ -48,6 +48,7 @@ function makeFake() {
     variables,
     listeners,
     webServer: { register: () => () => {} },
+    ...extras,
     systemPrompt: {
       variable: (name, provider) => {
         variables.set(name, provider)
@@ -82,8 +83,8 @@ const withUser = async () => ({ kind: 'enter', messages: [{ role: 'user', marker
 /** 会话（preset id 由 header 决定）。 */
 const session = (id, agentPreset) => ({ agent: { session: { id, header: { agentPreset } } } })
 
-function boot(config = {}) {
-  const fake = makeFake()
+function boot(config = {}, extras = {}) {
+  const fake = makeFake(extras)
   apply(fake, { preinject: { root, ...config } })
   const section = fake.sections.get('deployment:persona-prefix')
   return {
@@ -195,6 +196,28 @@ check((switched.system() ?? '').includes('TEST-EXTRA-1') === true, 'agent-preset
 // header 仍是建会话时的旧 preset；select 后再跑 pre-step 不能把选择打回去
 await switched.preStep?.(session('s-new', 'someone-else'), decide)
 check((switched.system() ?? '').includes('TEST-EXTRA-1') === true, 'select 之后 pre-step 不会把 preset 打回 header')
+
+// ── 11c. 重启恢复会话：header 是旧值、进程内没触发过 select，靠 0.4.0 presetForSession 读回真实 preset ──
+const resumed = boot({}, {
+  agentPresets: {
+    list: async () => [],
+    presetForSession: (s) => (s?.id === 's-resumed' ? 'roroko' : null),
+  },
+})
+const resumedSession = { id: 's-resumed', header: { agentPreset: 'someone-else' } }
+check((resumed.system({ session: resumedSession }) ?? '').includes('TEST-EXTRA-1') === true, '重启恢复会话时通过 agentPresets.presetForSession 取到真实 preset')
+
+// ── 11d. 无 agentPresets 服务时的兜底：从 snapshotEvents 读最新选择事件 ──
+const snapshotFallback = boot()
+const snapshotSession = {
+  id: 's-snap',
+  header: { agentPreset: 'someone-else' },
+  snapshotEvents: () => [
+    { type: 'agent-preset/selected', data: { agentPreset: 'other' } },
+    { type: 'agent-preset/selected', data: { agentPreset: 'roroko' } },
+  ],
+}
+check((snapshotFallback.system({ session: snapshotSession }) ?? '').includes('TEST-EXTRA-1') === true, '无 presetForSession 时回退到 snapshotEvents 取最新选择事件')
 
 // ── 12. 按名抹掉系统段（默认抹 @文件引用说明） ──
 const assembly = {
